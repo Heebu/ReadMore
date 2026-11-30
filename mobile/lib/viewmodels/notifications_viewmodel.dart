@@ -3,9 +3,10 @@ import 'package:news_models/news_models.dart';
 import '../data/mock/mock_data.dart';
 import '../data/services/news_repository.dart';
 import '../data/services/notification_service.dart';
+import 'safe_change_notifier.dart';
 
 /// Provider ViewModel coordinating in-app & OS local notifications and deep-link dispatch.
-class NotificationsViewModel extends ChangeNotifier {
+class NotificationsViewModel extends ChangeNotifier with SafeChangeNotifier {
   final NewsRepository _repository;
   final NotificationService _notificationService;
 
@@ -13,10 +14,9 @@ class NotificationsViewModel extends ChangeNotifier {
   bool _hasUnread = true;
 
   NotificationsViewModel({
-    required NewsRepository repository,
+    required this._repository,
     NotificationService? notificationService,
-  })  : _repository = repository,
-        _notificationService = notificationService ?? NotificationService();
+  }) : _notificationService = notificationService ?? NotificationService();
 
   List<AppNotification> get notifications => _notifications;
   bool get hasUnread => _hasUnread && _notifications.any((n) => !n.isRead);

@@ -3,9 +3,10 @@ import 'package:news_models/news_models.dart';
 import '../data/mock/mock_data.dart';
 import '../data/services/admob_service.dart';
 import '../data/services/news_repository.dart';
+import 'safe_change_notifier.dart';
 
 /// Provider ViewModel orchestrating hybrid Google AdMob units and backend manual SponsoredAds.
-class AdsViewModel extends ChangeNotifier {
+class AdsViewModel extends ChangeNotifier with SafeChangeNotifier {
   final NewsRepository _repository;
   final AdMobService _adMobService;
 
@@ -13,10 +14,9 @@ class AdsViewModel extends ChangeNotifier {
   bool _isPublishing = false;
 
   AdsViewModel({
-    required NewsRepository repository,
+    required this._repository,
     AdMobService? adMobService,
-  })  : _repository = repository,
-        _adMobService = adMobService ?? AdMobService();
+  }) : _adMobService = adMobService ?? AdMobService();
 
   List<SponsoredAd> get ads => _ads;
   bool get isPublishing => _isPublishing;

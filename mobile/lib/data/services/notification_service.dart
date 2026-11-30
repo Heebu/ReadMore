@@ -92,9 +92,8 @@ class NotificationService {
 
   /// Issues a system alert for a ReadMore dispatch notification with deep-link payload.
   Future<void> showDispatchNotification(AppNotification notification) async {
-    final payload = notification.articleId != null &&
-            notification.articleId!.isNotEmpty
-        ? DeepLinkService.articleCustomUri(notification.articleId!)
+    final payload = notification.articleId.isNotEmpty
+        ? DeepLinkService.articleCustomUri(notification.articleId)
         : 'readmore://archive';
 
     if (!_initialized) return;

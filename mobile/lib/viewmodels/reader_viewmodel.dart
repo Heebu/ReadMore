@@ -2,10 +2,11 @@ import 'package:flutter/foundation.dart';
 import 'package:news_models/news_models.dart';
 import '../data/services/audio_briefing_service.dart';
 import '../data/services/news_repository.dart';
+import 'safe_change_notifier.dart';
 
 /// Provider ViewModel managing the Newspaper Page-Flip / Tablet Open-Book Spread Reader:
 /// page stack progression, font scaling, TTS dispatch narration, comments, and likes.
-class ReaderViewModel extends ChangeNotifier {
+class ReaderViewModel extends ChangeNotifier with SafeChangeNotifier {
   final NewsRepository _repository;
   final AudioBriefingService _audioService;
 
@@ -21,10 +22,9 @@ class ReaderViewModel extends ChangeNotifier {
   final Set<String> _likedCommentIds = {};
 
   ReaderViewModel({
-    required NewsRepository repository,
+    required this._repository,
     AudioBriefingService? audioService,
-  })  : _repository = repository,
-        _audioService = audioService ?? AudioBriefingService();
+  }) : _audioService = audioService ?? AudioBriefingService();
 
   List<Article> get deck => _deck;
   int get currentIndex => _currentIndex;

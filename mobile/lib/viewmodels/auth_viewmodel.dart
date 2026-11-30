@@ -3,10 +3,11 @@ import 'package:news_models/news_models.dart';
 import '../data/mock/mock_data.dart';
 import '../data/services/news_repository.dart';
 import '../data/services/token_storage_service.dart';
+import 'safe_change_notifier.dart';
 
 /// Provider ViewModel managing Guest vs Authenticated reader state, JWT session restore,
 /// bookmarks, read-later queue, personalized topics, subscriptions, and Broadsheet/Noir mode.
-class AuthViewModel extends ChangeNotifier {
+class AuthViewModel extends ChangeNotifier with SafeChangeNotifier {
   final NewsRepository _repository;
   final TokenStorageService _storage;
 
@@ -29,11 +30,10 @@ class AuthViewModel extends ChangeNotifier {
   };
 
   AuthViewModel({
-    required NewsRepository repository,
-    required TokenStorageService storage,
+    required this._repository,
+    required this._storage,
     bool autoBootstrap = true,
-  })  : _repository = repository,
-        _storage = storage {
+  }) {
     _isDarkMode = _storage.getDarkMode() ?? false;
     _bookmarkedIds.addAll(_storage.getGuestBookmarks());
     _readLaterIds.addAll(_storage.getGuestReadLater());

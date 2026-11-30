@@ -5,10 +5,11 @@ import '../data/mock/mock_data.dart';
 import '../data/services/audio_briefing_service.dart';
 import '../data/services/news_repository.dart';
 import '../data/services/token_storage_service.dart';
+import 'safe_change_notifier.dart';
 
 /// Primary ViewModel driving feeds, category filters, city/edition sync,
 /// search, trending hashtags, weather, markets, clusters, and the Morning Audio Briefing bar.
-class NewsFeedViewModel extends ChangeNotifier {
+class NewsFeedViewModel extends ChangeNotifier with SafeChangeNotifier {
   static const int briefingDurationSeconds = 300;
   static const List<String> availableCities = [
     'New York',
@@ -59,13 +60,11 @@ class NewsFeedViewModel extends ChangeNotifier {
   Timer? _searchDebounce;
 
   NewsFeedViewModel({
-    required NewsRepository repository,
-    required TokenStorageService storage,
+    required this._repository,
+    required this._storage,
     AudioBriefingService? audioService,
     bool autoLoad = true,
-  })  : _repository = repository,
-        _storage = storage,
-        _audioService = audioService ?? AudioBriefingService() {
+  }) : _audioService = audioService ?? AudioBriefingService() {
     _selectedCity = _storage.getCity() ?? 'New York';
     _selectedEdition = _storage.getEdition() ?? _editionForCity(_selectedCity);
     _weather = _repository.getFallbackWeather(_selectedCity);

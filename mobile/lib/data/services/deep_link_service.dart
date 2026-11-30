@@ -161,7 +161,7 @@ class DeepLinkService {
   StreamSubscription<Uri>? _subscription;
   void Function(DeepLinkTarget target)? _onTarget;
 
-  DeepLinkService({AppLinks? appLinks}) : _appLinks = appLinks;
+  DeepLinkService({this._appLinks});
 
   static String articleCustomUri(String articleId) =>
       'readmore://article/${Uri.encodeComponent(articleId)}';
