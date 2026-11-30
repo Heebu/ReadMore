@@ -16,8 +16,12 @@ Future<void> _pumpAppAtSize(WidgetTester tester, Size size) async {
   final storage = await TokenStorageService.create();
   final repository = ApiNewsRepository(storage: storage);
 
-  await tester.binding.setSurfaceSize(size);
-  addTearDown(() => tester.binding.setSurfaceSize(null));
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(() {
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
 
   await tester.pumpWidget(
     ReadMoreMobileApp(

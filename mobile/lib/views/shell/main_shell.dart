@@ -19,6 +19,7 @@ import '../modals/interests_sheet.dart';
 import '../modals/notifications_sheet.dart';
 import '../modals/subscription_sheet.dart';
 import '../reader/full_coverage_sheet.dart';
+import '../reader/newspaper_flip_reader.dart';
 import '../screens/archive_screen.dart';
 import '../screens/city_chronicle_screen.dart';
 import '../screens/curated_screen.dart';
@@ -153,15 +154,7 @@ class _MainShellState extends State<MainShell> {
     );
     if (!mounted) return;
 
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => _QuickDispatchReaderSheet(onClose: () {
-        readerVm.stopNarration();
-        Navigator.of(ctx).pop();
-      }),
-    );
+    await NewspaperFlipReader.open(context);
   }
 
   Future<void> _openArticleById(String articleId) async {
@@ -384,74 +377,6 @@ class _MainShellState extends State<MainShell> {
                 ),
               ],
             ),
-    );
-  }
-}
-
-class _QuickDispatchReaderSheet extends StatelessWidget {
-  final VoidCallback onClose;
-
-  const _QuickDispatchReaderSheet({required this.onClose});
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = context.watch<AuthViewModel>().isDarkMode;
-    final reader = context.watch<ReaderViewModel>();
-    final article = reader.activeArticle;
-    if (article == null) return const SizedBox.shrink();
-    final ink = AppColors.ink(isDark);
-
-    return Container(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.88,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.paper(isDark),
-        border: Border(top: BorderSide(color: ink, width: 2)),
-      ),
-      padding: EdgeInsets.all(16.w),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                '${reader.currentIndex + 1} OF ${reader.deck.length}',
-                style: AppTypography.deskLabel(fontSize: 11, color: ink),
-              ),
-              IconButton(
-                onPressed: onClose,
-                icon: Icon(Icons.close, color: ink),
-              ),
-            ],
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    article.title,
-                    style: AppTypography.displayHeadline(
-                      fontSize: 22,
-                      color: ink,
-                    ),
-                  ),
-                  SizedBox(height: 10.h),
-                  Text(
-                    article.content ?? article.summary,
-                    style: AppTypography.editorialBody(
-                      fontSize: reader.fontSize,
-                      color: ink,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
