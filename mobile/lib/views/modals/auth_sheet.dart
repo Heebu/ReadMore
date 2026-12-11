@@ -264,7 +264,7 @@ class _AuthSheetState extends State<AuthSheet> {
                 obscureText: true,
                 decoration: const InputDecoration(
                   labelText: 'Passphrase',
-                  hintText: 'At least 6 characters',
+                  hintText: 'At least 8 characters',
                 ),
               ),
               SizedBox(height: 16.h),

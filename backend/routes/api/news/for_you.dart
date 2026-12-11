@@ -10,8 +10,8 @@ Response onRequest(RequestContext context) {
   final container = context.read<AppContainer>();
   final user = context.read<User?>();
   final params = context.request.uri.queryParameters;
-  final limit = int.tryParse(params['limit'] ?? '25') ?? 25;
-  final offset = int.tryParse(params['offset'] ?? '0') ?? 0;
+  final limit = (int.tryParse(params['limit'] ?? '25') ?? 25).clamp(1, 100);
+  final offset = (int.tryParse(params['offset'] ?? '0') ?? 0).clamp(0, 100000);
 
   // Build preferences from logged in user or query param hints (for guests)
   UserPreferences prefs;

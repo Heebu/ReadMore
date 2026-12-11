@@ -1,40 +1,29 @@
-import 'dart:convert';
 import 'package:backend/backend.dart';
 import 'package:dart_frog/dart_frog.dart';
-import 'package:news_models/news_models.dart';
 
+/// Changes the password and returns a fresh token; every other session is
+/// signed out.
 Future<Response> onRequest(RequestContext context) async {
-  if (context.request.method != HttpMethod.post) {
-    return Response(statusCode: 405, body: 'Method Not Allowed. Use POST.');
+  if (context.request.method != HttpMethod.post) return methodNotAllowed(['POST']);
+  final user = requireUser(context);
+
+  final json = await readJsonBody(context);
+  final newPassword = optString(json, 'newPassword');
+  if (newPassword == null || newPassword.isEmpty) {
+    throw ApiException(400, 'New password is required.');
   }
 
-  final user = context.read<User?>();
-  if (user == null) {
-    return Response.json(statusCode: 401, body: {'error': 'Authentication required.'});
-  }
+  final auth = context.read<AppContainer>().authService;
+  await auth.changePassword(
+    userId: user.id,
+    currentPassword: optString(json, 'currentPassword') ?? '',
+    newPassword: newPassword,
+  );
 
-  try {
-    final bodyStr = await context.request.body();
-    final json = jsonDecode(bodyStr) as Map<String, dynamic>;
-    final currentPassword = json['currentPassword'] as String? ?? '';
-    final newPassword = json['newPassword'] as String?;
-
-    if (newPassword == null || newPassword.isEmpty) {
-      return Response.json(statusCode: 400, body: {'error': 'New password is required.'});
-    }
-
-    final container = context.read<AppContainer>();
-    container.authService.changePassword(
-      userId: user.id,
-      currentPassword: currentPassword,
-      newPassword: newPassword,
-    );
-
-    return Response.json(body: {'message': 'Password updated successfully.'});
-  } catch (e) {
-    return Response.json(
-      statusCode: 400,
-      body: {'error': e.toString().replaceAll('Exception: ', '')},
-    );
-  }
+  return Response.json(
+    body: {
+      'message': 'Password updated successfully.',
+      'token': auth.generateToken(auth.getUserById(user.id) ?? user),
+    },
+  );
 }

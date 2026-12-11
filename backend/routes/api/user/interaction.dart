@@ -1,38 +1,35 @@
-import 'dart:convert';
 import 'package:backend/backend.dart';
 import 'package:dart_frog/dart_frog.dart';
 import 'package:news_models/news_models.dart';
 
 Future<Response> onRequest(RequestContext context) async {
-  if (context.request.method != HttpMethod.post) {
-    return Response(statusCode: 405, body: 'Method Not Allowed. Use POST.');
-  }
+  if (context.request.method != HttpMethod.post) return methodNotAllowed(['POST']);
 
   final user = context.read<User?>();
-  final bodyStr = await context.request.body();
-  final json = jsonDecode(bodyStr) as Map<String, dynamic>;
+  final json = await readJsonBody(context);
 
-  final articleId = json['articleId'] as String?;
-  final typeStr = json['type'] as String?;
-  final dwellTimeSeconds = (json['dwellTimeSeconds'] as num?)?.toInt() ?? 0;
-
+  final articleId = optString(json, 'articleId');
+  final typeStr = optString(json, 'type');
   if (articleId == null || typeStr == null) {
-    return Response.json(
-      statusCode: 400,
-      body: {'error': 'Missing articleId or type.'},
-    );
+    throw ApiException(400, 'Missing articleId or type.');
   }
+  final type = InteractionType.values.where((t) => t.name == typeStr).firstOrNull;
+  if (type == null) throw ApiException(400, 'Unknown interaction type "$typeStr".');
 
-  final type = InteractionType.values.byName(typeStr);
-  final userId = user?.id ?? json['guestId'] as String? ?? 'guest';
+  final dwell = json['dwellTimeSeconds'];
+  final dwellTimeSeconds = (dwell is num ? dwell.toInt() : 0).clamp(0, 6 * 60 * 60);
 
-  final container = context.read<AppContainer>();
-  final updatedUser = container.engagementService.recordInteraction(
-    userId: userId,
-    articleId: articleId,
-    type: type,
-    dwellTimeSeconds: dwellTimeSeconds,
-  );
+  // Anonymous readers are namespaced so a guest ID can never target an account.
+  final guestId = (optString(json, 'guestId') ?? '').replaceAll(RegExp('[^A-Za-z0-9_-]'), '');
+  final userId = user?.id ??
+      (guestId.isEmpty ? 'guest' : 'guest:${guestId.length > 64 ? guestId.substring(0, 64) : guestId}');
+
+  final updatedUser = context.read<AppContainer>().engagementService.recordInteraction(
+        userId: userId,
+        articleId: articleId,
+        type: type,
+        dwellTimeSeconds: dwellTimeSeconds,
+      );
 
   return Response.json(
     body: {
@@ -40,7 +37,8 @@ Future<Response> onRequest(RequestContext context) async {
       'articleId': articleId,
       'type': type.name,
       'dwellTimeSeconds': dwellTimeSeconds,
-      if (updatedUser != null) 'user': updatedUser.toJson(),
+      // Only ever the caller's own profile.
+      if (user != null && updatedUser != null) 'user': updatedUser.toJson(),
     },
   );
 }

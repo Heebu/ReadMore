@@ -101,6 +101,22 @@ class DeepLinkTarget {
     // Universal HTTPS link (https://readmore.news/...)
     if (segments.isNotEmpty) {
       final head = segments.first.toLowerCase();
+      // Canonical story URLs are /news/<section>/<slug>-<id>; the backend
+      // resolves the permalink segment.
+      if (head == 'news' && segments.length >= 3) {
+        return DeepLinkTarget(
+          type: DeepLinkType.article,
+          value: segments[2],
+          rawUri: uri,
+        );
+      }
+      if (head == 'section' && segments.length >= 2) {
+        return DeepLinkTarget(
+          type: DeepLinkType.category,
+          value: segments[1],
+          rawUri: uri,
+        );
+      }
       if ((head == 'article' || head == 'news' || head == 'dispatch') &&
           segments.length >= 2) {
         return DeepLinkTarget(

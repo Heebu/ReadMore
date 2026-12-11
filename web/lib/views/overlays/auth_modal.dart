@@ -550,7 +550,7 @@ class _AuthModalState extends State<AuthModal> {
                           AppTextField(
                             key: const ValueKey('auth-password-input'),
                             value: _password,
-                            placeholder: isSignUp ? 'At least 6 characters' : '••••••••',
+                            placeholder: isSignUp ? 'At least 8 characters' : '••••••••',
                             ariaLabel: 'Password',
                             obscureText: true,
                             backgroundColor: vm.isDarkMode ? AppColors.darkInput : AppColors.lightInput,
@@ -668,7 +668,7 @@ class _AuthModalState extends State<AuthModal> {
                             ),
                             const FDSizedBox(height: 12),
                             const FDText(
-                              'New Password (6+ chars)',
+                              'New Password (8+ chars)',
                               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
                             ),
                             const FDSizedBox(height: 6),

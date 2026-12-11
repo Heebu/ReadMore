@@ -13,8 +13,8 @@ Response onRequest(RequestContext context) {
   final country = params['country'];
   final city = params['city'];
   final sortBy = params['sortBy'] ?? 'relevance';
-  final limit = int.tryParse(params['limit'] ?? '20') ?? 20;
-  final offset = int.tryParse(params['offset'] ?? '0') ?? 0;
+  final limit = (int.tryParse(params['limit'] ?? '20') ?? 20).clamp(1, 100);
+  final offset = (int.tryParse(params['offset'] ?? '0') ?? 0).clamp(0, 100000);
 
   final container = context.read<AppContainer>();
   final result = container.newsRepository.searchWithTotal(

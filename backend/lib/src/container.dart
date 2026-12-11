@@ -1,7 +1,9 @@
 import 'package:backend/src/auth/auth_service.dart';
+import 'package:backend/src/config/app_config.dart';
 import 'package:backend/src/news/news_repository.dart';
 import 'package:backend/src/news/recommendation_engine.dart';
 import 'package:backend/src/news/rss_parser.dart';
+import 'package:backend/src/seo/page_renderer.dart';
 import 'package:backend/src/seo/seo_service.dart';
 import 'package:backend/src/storage/database_service.dart';
 import 'package:backend/src/user/engagement_service.dart';
@@ -9,17 +11,8 @@ import 'package:backend/src/widgets/widget_service.dart';
 
 /// Central dependency container providing shared services across Dart Frog routes
 class AppContainer {
-  static AppContainer? _instance;
-
-  final DatabaseService db;
-  final AuthService authService;
-  final NewsRepository newsRepository;
-  final EngagementService engagementService;
-  final RecommendationEngine recommendationEngine;
-  final WidgetService widgetService;
-  final SeoService seoService;
-
   AppContainer._({
+    required this.config,
     required this.db,
     required this.authService,
     required this.newsRepository,
@@ -27,51 +20,92 @@ class AppContainer {
     required this.recommendationEngine,
     required this.widgetService,
     required this.seoService,
+    required this.pageRenderer,
   });
 
-  factory AppContainer.create() {
-    if (_instance != null) return _instance!;
+  /// Builds the container. Configuration comes from the environment unless
+  /// [config] is given; set [startPolling] to false in tests.
+  factory AppContainer.create({
+    AppConfig? config,
+    DatabaseService? db,
+    bool startPolling = true,
+  }) {
+    if (_instance != null && config == null && db == null) return _instance!;
 
-    final db = DatabaseService.open();
-    final authService = AuthService(db: db);
-    final newsRepository = NewsRepository(parser: RssParser(), db: db);
+    final cfg = config ?? AppConfig.fromEnvironment();
+    final database = db ?? DatabaseService.open();
+    final authService = AuthService(
+      db: database,
+      jwtSecret: cfg.jwtSecret,
+      googleClientId: cfg.googleClientId,
+      allowDemoGoogleLogin: cfg.isDevelopment && cfg.googleClientId == null,
+      seedDemoUser: cfg.seedDemoContent,
+      passwordIterations: cfg.passwordIterations,
+    );
+    final newsRepository = NewsRepository(
+      parser: RssParser(),
+      db: database,
+      seedDemoContent: cfg.seedDemoContent,
+    );
     final engagementService = EngagementService(
       newsRepo: newsRepository,
-      db: db,
+      db: database,
       authService: authService,
     );
     final recommendationEngine = RecommendationEngine(
       newsRepo: newsRepository,
       engagementService: engagementService,
     );
-    final widgetService = WidgetService();
-    final seoService = SeoService(newsRepo: newsRepository);
+    final seoService = SeoService(
+      newsRepo: newsRepository,
+      baseUrl: cfg.publicBaseUrl,
+      siteName: cfg.siteName,
+      logoUrl: cfg.logoUrl,
+    );
 
-    // Seed initial bookmarks & read-later queue for default demo user (once)
-    final demoUser = authService.getUserByEmail('demo@readmore.com');
-    if (demoUser != null &&
-        engagementService.getSavedArticles(userId: demoUser.id, isReadLater: false).isEmpty) {
-      engagementService.saveArticle(userId: demoUser.id, articleId: 'seed-top-1', isReadLater: false);
-      engagementService.saveArticle(userId: demoUser.id, articleId: 'seed-tech-1', isReadLater: false);
-      engagementService.saveArticle(userId: demoUser.id, articleId: 'seed-business-1', isReadLater: false);
-      engagementService.saveArticle(userId: demoUser.id, articleId: 'seed-science-1', isReadLater: true);
+    // Demo bookmarks for the demo account (development only).
+    if (cfg.seedDemoContent) {
+      final demoUser = authService.getUserByEmail(AuthService.demoEmail);
+      if (demoUser != null &&
+          engagementService.getSavedArticles(userId: demoUser.id, isReadLater: false).isEmpty) {
+        engagementService.saveArticle(userId: demoUser.id, articleId: 'seed-top-1');
+        engagementService.saveArticle(userId: demoUser.id, articleId: 'seed-tech-1');
+        engagementService.saveArticle(userId: demoUser.id, articleId: 'seed-business-1');
+        engagementService.saveArticle(userId: demoUser.id, articleId: 'seed-science-1', isReadLater: true);
+      }
     }
 
-    // Start background RSS polling every 15 minutes
-    newsRepository.startAutoPolling(interval: const Duration(minutes: 15));
+    if (startPolling) {
+      newsRepository.startAutoPolling(interval: const Duration(minutes: 15));
+    }
 
-    _instance = AppContainer._(
-      db: db,
+    return _instance = AppContainer._(
+      config: cfg,
+      db: database,
       authService: authService,
       newsRepository: newsRepository,
       engagementService: engagementService,
       recommendationEngine: recommendationEngine,
-      widgetService: widgetService,
+      widgetService: WidgetService(),
       seoService: seoService,
+      pageRenderer: PageRenderer(seo: seoService, newsRepo: newsRepository, config: cfg),
     );
-
-    return _instance!;
   }
 
+  static AppContainer? _instance;
+
+  final AppConfig config;
+  final DatabaseService db;
+  final AuthService authService;
+  final NewsRepository newsRepository;
+  final EngagementService engagementService;
+  final RecommendationEngine recommendationEngine;
+  final WidgetService widgetService;
+  final SeoService seoService;
+  final PageRenderer pageRenderer;
+
   static AppContainer get instance => _instance ?? AppContainer.create();
+
+  /// Test hook: replace the shared instance.
+  static set instance(AppContainer value) => _instance = value;
 }

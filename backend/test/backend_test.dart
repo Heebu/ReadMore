@@ -5,9 +5,9 @@ import 'package:test/test.dart';
 
 void main() {
   group('Backend Architecture Tests', () {
-    test('AuthService registration, login, and JWT verification', () {
-      final auth = AuthService();
-      final user = auth.register(
+    test('AuthService registration, login, and JWT verification', () async {
+      final auth = AuthService(passwordIterations: 1000);
+      final user = await auth.register(
         email: 'test@readmore.com',
         password: 'SecurePassword123!',
         displayName: 'Test User',
@@ -17,7 +17,7 @@ void main() {
       expect(user.displayName, equals('Test User'));
 
       // Login
-      final loginResult = auth.login(
+      final loginResult = await auth.login(
         email: 'test@readmore.com',
         password: 'SecurePassword123!',
       );
@@ -107,7 +107,20 @@ void main() {
     });
 
     test('SeoService Google News sitemap, Schema.org JSON-LD, robots.txt, and RSS', () {
-      final repo = NewsRepository();
+      final repo = NewsRepository(seedDemoContent: false);
+      repo.addArticles([
+        Article(
+          id: 'orig-1',
+          title: 'Original ReadMore investigation',
+          slug: 'original-readmore-investigation',
+          summary: 'Reporting by the ReadMore newsroom.',
+          originalUrl: 'https://readmore.news/news/top/original-readmore-investigation-orig-1',
+          source: const NewsSource(id: 'readmore', name: 'ReadMore', slug: 'readmore', domain: 'readmore.news'),
+          category: 'top',
+          publishedAt: DateTime.now().subtract(const Duration(hours: 1)),
+          readTimeMinutes: 3,
+        ),
+      ]);
       final seo = SeoService(newsRepo: repo, baseUrl: 'https://readmore.news');
 
       final article = repo.getArticles().first;
@@ -123,10 +136,10 @@ void main() {
       expect(sitemapNewsXml, contains('<news:title>'));
 
       final robotsTxt = seo.generateRobotsTxt();
-      expect(robotsTxt, contains('User-agent: Googlebot-News'));
+      expect(robotsTxt, contains('Disallow: /api/'));
       expect(robotsTxt, contains('Sitemap: https://readmore.news/sitemap_news.xml'));
 
-      final rssXml = seo.generateRssFeed();
+      final rssXml = seo.generateRssFeed()!;
       expect(rssXml, contains('<rss version="2.0"'));
       expect(rssXml, contains('<item>'));
 
@@ -135,18 +148,18 @@ void main() {
       expect(metaTags, contains('og:title'));
     });
 
-    test('SQLite DatabaseService persists users, bookmarks, password resets, and read counts across restarts', () {
+    test('SQLite DatabaseService persists users, bookmarks, password resets, and read counts across restarts', () async {
       final tempDir = Directory.systemTemp.createTempSync('readmore_db_test_');
       final dbPath = '${tempDir.path}${Platform.pathSeparator}test.db';
 
       try {
         // Instance 1: register user, bookmark article, upgrade subscription, increment read count
         final db1 = DatabaseService.open(dbPath: dbPath);
-        final auth1 = AuthService(db: db1);
+        final auth1 = AuthService(db: db1, passwordIterations: 1000);
         final repo1 = NewsRepository(db: db1);
         final engage1 = EngagementService(newsRepo: repo1, db: db1, authService: auth1);
 
-        final registered = auth1.register(
+        final registered = await auth1.register(
           email: 'persistent@readmore.com',
           password: 'InitialPassword1!',
           displayName: 'Persistent Reader',
@@ -159,17 +172,21 @@ void main() {
         );
         auth1.upgradeSubscription(registered.id);
 
-        final resetCode = auth1.requestPasswordReset('persistent@readmore.com');
-        auth1.resetPassword(token: resetCode, newPassword: 'NewPassword2!');
+        final resetCode = auth1.requestPasswordReset('persistent@readmore.com')!;
+        await auth1.resetPassword(
+          email: 'persistent@readmore.com',
+          code: resetCode,
+          newPassword: 'NewPassword2!',
+        );
         db1.dispose();
 
         // Instance 2: reopen database from disk and verify full persistence
         final db2 = DatabaseService.open(dbPath: dbPath);
-        final auth2 = AuthService(db: db2);
+        final auth2 = AuthService(db: db2, passwordIterations: 1000);
         final repo2 = NewsRepository(db: db2);
         final engage2 = EngagementService(newsRepo: repo2, db: db2, authService: auth2);
 
-        final loginRes = auth2.login(email: 'persistent@readmore.com', password: 'NewPassword2!');
+        final loginRes = await auth2.login(email: 'persistent@readmore.com', password: 'NewPassword2!');
         expect(loginRes.user.displayName, equals('Persistent Reader'));
         expect(loginRes.user.isPro, isTrue);
         expect(loginRes.user.articlesReadCount, greaterThanOrEqualTo(1));

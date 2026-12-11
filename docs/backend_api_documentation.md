@@ -50,21 +50,53 @@ flowchart TD
 
 ## 2. Server Configuration, Persistence & Security
 
-- **Backend Port:** `8085` (avoids common Windows `svchost` bindings on `:8080`; CORS enabled for `*`, supporting `localhost:8081`).
+- **Backend Port:** `8085` (avoids common Windows `svchost` bindings on `:8080`).
 - **Base URI:** `http://localhost:8085/api`
-- **Database Persistence (`DatabaseService` / SQLite):**
-  - Stored in `backend/data/readmore.db` (configurable via `READMORE_DB_PATH`).
-  - Persists `users`, salted SHA-256 `password_hash`, `preferences_json` (including `darkMode`), `subscription_tier`, `ad_free_enabled`, `reading_streak_days`, `articles_read_count`, `saved_articles` (bookmarks & read later), `user_interactions`, `article_comments`, `sponsored_ads`, and `password_reset_tokens` across server restarts.
-- **Environment Variables:**
-  - `READMORE_JWT_SECRET`: HMAC-SHA256 signing key for 7-day JWTs.
-  - `GOOGLE_CLIENT_ID`: Optional OAuth 2.0 Web Client ID; when set on both server and `<meta name="google-signin-client_id">` in `web/web/index.html`, `/api/auth/google` enforces live Google ID token verification against `oauth2.googleapis.com/tokeninfo`.
-  - `READMORE_DB_PATH`: Custom SQLite database file location.
-  - `READMORE_ENV`: Set to `production` to suppress dev reset-code hints in password-reset responses.
-- **Authentication Scheme:** Bearer Token via standard HTTP header:
-  ```http
-  Authorization: Bearer <jwt_token>
-  ```
+- **Secure by default:** unless `READMORE_ENV=development` is set, the server runs in production mode and **refuses to start** without `READMORE_JWT_SECRET` (32+ chars) and `READMORE_PUBLIC_URL`.
+
+| Behaviour | Development (`READMORE_ENV=development`) | Production (default) |
+|---|---|---|
+| Demo stories, comments, ads & `demo@readmore.com` account | Loaded (fictional "(Demo)" outlets on `example.com`, never persisted or published in feeds) | Off |
+| `devResetCode` in `/api/auth/forgot_password` | Returned | Never returned (deliver by email) |
+| Google sign-in without an ID token | Allowed when `GOOGLE_CLIENT_ID` is unset (demo button) | Refused; a verified ID token for `GOOGLE_CLIENT_ID` is required |
+| `POST /api/user/subscription` (upgrade) | Grants Pro without payment | `501` until a payment provider is wired up |
+| New ad campaigns | Active immediately | `pending_review` until an admin approves (`PUT /api/ads`) |
+| CORS | Any `localhost` / `127.0.0.1` origin | Only `READMORE_ALLOWED_ORIGINS` |
+| PBKDF2 rounds | 10,000 | 210,000 (run AOT-compiled) |
+
+- **Environment variables:**
+  - `READMORE_ENV`: `development` or `production` (default).
+  - `READMORE_JWT_SECRET`: HMAC-SHA256 key for 7-day JWTs (required in production).
+  - `READMORE_PUBLIC_URL`: public origin for canonical URLs, feeds and sitemaps, e.g. `https://readmore.news` (required in production).
+  - `READMORE_WEB_URL`: where server-rendered pages send readers to open the app (defaults to the public URL).
+  - `READMORE_ALLOWED_ORIGINS`: comma-separated CORS allowlist.
+  - `READMORE_ADMIN_TOKEN`: shared secret for admin operations via `X-Admin-Token` (feed refresh, ad approval). Accounts with role `admin` are also allowed.
+  - `GOOGLE_CLIENT_ID`: OAuth web client ID; Google sign-in is disabled in production without it. Tokens are checked for `aud`, `iss`, `exp` and `email_verified`.
+  - `READMORE_TRUST_PROXY`: `true` to read the client IP from `X-Forwarded-For` (only behind a trusted proxy).
+  - `READMORE_PASSWORD_ITERATIONS`, `READMORE_LOGO_URL`, `READMORE_SITE_NAME`, `READMORE_DB_PATH`: optional overrides.
+- **Persistence (SQLite, `backend/data/readmore.db`):** users (PBKDF2-HMAC-SHA256 hashes; older salted SHA-256 hashes upgrade on next login), saved articles, interactions, comments, per-reader comment likes, ads, hashed reset codes, and **ingested articles** (kept 30 days, or longer while any reader has them saved; capped at 20,000).
+- **Authentication:** `Authorization: Bearer <jwt_token>`. Changing or resetting a password invalidates every earlier token; `change_password` returns a fresh `token`.
+- **Password reset:** 6-digit code, valid 15 minutes, stored hashed, one per account, revoked after 5 wrong guesses. `forgot_password` answers identically whether or not the account exists.
+- **Rate limits (per IP):** sign-in/registration 10 per 5 min; forgot-password 5 per 15 min; reset 10 per 15 min; comments 5/min; ad submissions 5/hour; other writes 60/min; reads 300/min. Exceeding a limit returns `429` with `Retry-After`. Limits are in-memory (one instance).
+- **Errors:** always JSON `{ "error": "..." }`. Malformed JSON or wrong field types are `400`; internal errors are `500` without details.
+- **Paging:** `limit` is clamped to 1–100 and `offset` to 0 or more.
+- **Feed ingestion:** polls `FeedCatalog` every 15 minutes as `ReadMoreBot/1.0`. Items without a parseable date are skipped; future dates are clamped to now. Full article text is **not** scraped from publisher sites: readers get the feed excerpt plus a link to the original.
 - **Session Persistence:** JWT tokens persist in browser `localStorage` (`readmore_jwt_token`) via conditional web/stub storage (`web/lib/data/services/token_storage.dart`) and re-validate on startup via `GET /api/auth/me`.
+
+### 2.1 Public pages, feeds & SEO (aggregator rules)
+
+| Route | Purpose |
+|---|---|
+| `GET /news/:section/:slug-:id` | Server-rendered story page: headline, excerpt, publisher credit and "Read the full story" link. Non-canonical paths `301` to the canonical one. |
+| `GET /section/:slug` | Server-rendered section page listing the latest stories. |
+| `GET /article/:id` | Short share link; `301` to the story page. |
+| `GET /rss.xml`, `GET /rss/:section.xml` | RSS 2.0 with RFC 822 dates, `<source>` credit and links to the original story. Unknown sections `404`. |
+| `GET /sitemap.xml`, `GET /sitemap_news.xml` | Section pages plus stories ReadMore published itself; the Google News sitemap uses ReadMore's publication name (48 h, max 1,000 URLs). |
+| `GET /robots.txt` | Allows pages, disallows `/api/`, lists sitemaps. |
+
+Aggregated stories declare the publisher's URL as `rel=canonical`, are `noindex, follow`, and credit the publisher as author and publisher in JSON-LD. Only stories hosted on ReadMore's own domain are indexable and listed in sitemaps. Feeds, sitemaps and pages send `ETag`/`Last-Modified` and answer `If-None-Match` with `304`.
+
+**Deployment note:** route `/news/*`, `/section/*`, `/article/*`, `/rss*`, `/sitemap*.xml` and `/robots.txt` on the public domain to this backend; everything else to the web app.
 
 ---
 
@@ -80,8 +112,8 @@ flowchart TD
 | `GET /api/news/local` | `city`, `country`, `limit` | `{ "location": {"city": ..., "country": ...}, "count": int, "articles": [...] }` |
 | `GET /api/news/breaking` | — | `{ "count": int, "isBreaking": true, "articles": [...] }` |
 | `GET /api/news/trending` | `limit` | `{ "count": int, "trending": true, "articles": [...] }` |
-| `POST /api/news/refresh` | — (triggers concurrent RSS ingestion) | `{ "message": ..., "newArticlesIngested": int, "totalArticlesInStore": int }` |
-| `GET /api/news/:id` | Path `id` (or slug); increments backend `viewCount` & generates Schema.org JSON-LD + meta tags | `{ "article": {...}, "seo": { "schemaJsonLd": ..., "metaTagsHtml": ... } }` |
+| `POST /api/news/refresh` | **Admin only** (`X-Admin-Token` or admin role). Feeds are polled automatically every 15 minutes. | `{ "message": ..., "newArticlesIngested": int, "totalArticlesInStore": int }` |
+| `GET /api/news/:id` | Path `id`, slug or `slug-id` permalink; increments `viewCount` | `{ "article": {...}, "seo": { "canonicalUrl", "pageUrl", "schemaJsonLd", "metaTagsHtml" } }` |
 | `GET /api/news/clusters` | — | `{ "count": int, "description": ..., "clusters": [...] }` |
 | `GET /api/news/clusters/:id` | Path `id` | `{ "cluster": {...} }` |
 | `GET /api/categories` | — | `{ "categories": [...] }` |
@@ -92,9 +124,9 @@ flowchart TD
 
 | Method & Route | Payload | Response Envelope |
 |---|---|---|
-| `GET /api/news/:id/comments` | Path `id` | `{ "articleId": id, "count": int, "comments": [...] }` |
-| `POST /api/news/:id/comments` | `{ "author": ..., "avatarUrl": ..., "text": ... }` | `201`: `{ "message": ..., "comment": {...} }` |
-| `POST /api/comments/like` | `{ "commentId": ... }` | `{ "commentId": ..., "isLiked": bool, "message": ... }` |
+| `GET /api/news/:id/comments` | Path `id`; `isLiked` reflects the signed-in reader | `{ "articleId": id, "count": int, "comments": [...] }` |
+| `POST /api/news/:id/comments` | **Sign-in required.** `{ "text" }` (max 2,000 chars). Author and avatar come from the account. | `201`: `{ "message": ..., "comment": {...} }` |
+| `POST /api/comments/like` | **Sign-in required.** `{ "commentId" }`; toggles the reader's own like | `{ "commentId", "isLiked": bool, "likes": int, "message" }` |
 
 ---
 
@@ -113,23 +145,24 @@ flowchart TD
 | Method & Route | Payload / Query | Response Envelope |
 |---|---|---|
 | `GET /api/ads` | Query: `placement`, `category`, `format` | `{ "count": int, "ads": [...] }` |
-| `POST /api/ads` | `SponsoredAd` JSON body | `201`: `{ "message": ..., "ad": {...} }` |
-| `POST /api/ads/click` | `{ "adId": ... }` | `{ "adId": ..., "status": "recorded" }` |
+| `POST /api/ads` | **Sign-in required.** `SponsoredAd` JSON; `targetUrl` must be `https://`. Server sets ID, stats and status. | `201`: `{ "message", "status": "active"\|"pending_review", "ad" }` |
+| `PUT /api/ads` | **Admin only.** `{ "id", "isActive": bool }` | `{ "ad" }` |
+| `POST /api/ads/click` | `{ "adId" }`; one click per ad per visitor per 30 min | `{ "adId", "status": "recorded"\|"duplicate" }` |
 
 ---
 
 ### 3.5 Authentication, User Collections, Preferences & Subscriptions
 
-*Seeded Demo Credentials:* `demo@readmore.com` / `Password123!`
+*Demo credentials (development mode only):* `demo@readmore.com` / `Password123!`. Passwords must be at least 8 characters.
 
 | Method & Route | Auth Required | Payload / Query | Response Envelope |
 |---|---|---|---|
 | `POST /api/auth/register` | No | `{ "email", "password", "displayName", "avatarUrl"? }` | `201`: `{ "message", "token", "user" }` |
 | `POST /api/auth/login` | No | `{ "email", "password" }` | `{ "token", "user" }` |
-| `POST /api/auth/google` | No | `{ "idToken"?, "email"?, "displayName"?, "avatarUrl"? }` | `{ "token", "user", "verifiedByGoogle": bool }` |
-| `POST /api/auth/forgot_password` | No | `{ "email" }` | `{ "message", "devResetCode"? }` |
-| `POST /api/auth/reset_password` | No | `{ "token" (or "code"), "newPassword" }` | `{ "message" }` |
-| `POST /api/auth/change_password` | Yes (Bearer JWT) | `{ "currentPassword", "newPassword" }` | `{ "message" }` |
+| `POST /api/auth/google` | No | `{ "idToken" }` (identity comes only from the verified token; `email`/`displayName` are used only by the development demo) | `{ "token", "user", "verifiedByGoogle": bool }` |
+| `POST /api/auth/forgot_password` | No | `{ "email" }` | Always `200` `{ "message", "devResetCode"? (development only) }` |
+| `POST /api/auth/reset_password` | No | `{ "email", "code" (or "token"), "newPassword" }` | `{ "message" }` |
+| `POST /api/auth/change_password` | Yes (Bearer JWT) | `{ "currentPassword", "newPassword" }` | `{ "message", "token" }` (other sessions are signed out) |
 | `GET /api/auth/me` | Yes (Bearer JWT) | — | `{ "user": {...} }` |
 | `GET /api/user/bookmarks` | Yes (Bearer JWT) | `limit`, `offset` | `{ "count": int, "bookmarks": [...] }` |
 | `POST /api/user/bookmarks` | Yes (Bearer JWT) | `{ "articleId": ... }` | `201`: `{ "message", "item" }` |
@@ -137,13 +170,13 @@ flowchart TD
 | `GET /api/user/read_later` | Yes (Bearer JWT) | `limit`, `offset` | `{ "count": int, "readLater": [...] }` |
 | `POST /api/user/read_later` | Yes (Bearer JWT) | `{ "articleId": ... }` | `201`: `{ "message", "item" }` |
 | `DELETE /api/user/read_later` | Yes (Bearer JWT) | Query: `articleId` | `{ "message", "success": bool }` |
-| `POST /api/user/interaction` | Optional | `{ "articleId", "type", "dwellTimeSeconds"? }` | `{ "message", "articleId", "type", "dwellTimeSeconds" }` |
+| `POST /api/user/interaction` | Optional | `{ "articleId", "type", "dwellTimeSeconds"?, "guestId"? }` (guests are namespaced and never map to an account) | `{ "message", "articleId", "type", "dwellTimeSeconds", "user"? (own profile only) }` |
 | `GET /api/user/preferences` | Yes (Bearer JWT) | — | `{ "preferences": {...} }` |
 | `PUT /api/user/preferences` | Yes (Bearer JWT) | `{ "displayName"?, "followedTopics"?, "locationCity"?, "locationCountry"?, "enableBreakingAlerts"?, "enableDailyBriefing"?, "audioAutoplay"? }` | `{ "message", "preferences": {...}, "user": {...} }` |
 | `GET /api/user/subscription` | Yes (Bearer JWT) | — | `{ "userId", "subscriptionTier", "isPro", "adFreeEnabled" }` |
-| `POST /api/user/subscription` | Yes (Bearer JWT) | `{ "plan": "annual", "paymentMethod": "Google Pay" }` | `{ "message", "user": {...} }` |
+| `POST /api/user/subscription` | Yes (Bearer JWT) | `{ "plan", "paymentMethod" }`. Development only; production returns `501` until billing is integrated | `{ "message", "user": {...} }` |
 | `DELETE /api/user/subscription` | Yes (Bearer JWT) | — | `{ "message", "user": {...} }` |
-| `POST /api/user/toggle_ad_free` | Yes (Bearer JWT) | — | `{ "message", "adFreeEnabled": bool, "user": {...} }` |
+| `POST /api/user/toggle_ad_free` | Yes (Bearer JWT); turning it on requires Pro (`403` otherwise) | — | `{ "message", "adFreeEnabled": bool, "user": {...} }` |
 
 ---
 
@@ -152,12 +185,14 @@ flowchart TD
 | Method & Route | Payload | Response Envelope |
 |---|---|---|
 | `GET /api/notifications` | — | `{ "count": int, "notifications": [...] }` |
-| `POST /api/notifications` | `{ "id": ... }` | `{ "message": "Marked as read" }` |
+| `POST /api/notifications` | `{ "id" }`. Acknowledged only; read state is kept on each device because notifications are site-wide | `{ "message": "Marked as read" }` |
 
 ---
 
 ## 4. Verification & Local Launch
 
-- **Backend server:** `cd backend && dart_frog dev --port 8085`
+- **Backend server (local):** `cd backend && READMORE_ENV=development dart_frog dev --port 8085`
+- **Backend server (production):** `dart_frog build`, then AOT-compile `build/bin/server.dart` with `dart compile exe` and run it with the production variables above.
+- **Backend tests:** `cd backend && dart test`
 - **Web client:** `cd web && dart run build_runner serve web:8081 --hostname 0.0.0.0`
-- **Integration suite:** `cd web && dart test test/api_news_service_test.dart`
+- **Integration suite:** start the backend in development mode on 8085, then `cd web && dart test test/api_news_service_test.dart`

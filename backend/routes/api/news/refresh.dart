@@ -1,19 +1,21 @@
 import 'package:backend/backend.dart';
 import 'package:dart_frog/dart_frog.dart';
 
+/// Operational endpoint: forces an immediate feed poll. Requires an admin
+/// account or `X-Admin-Token: $READMORE_ADMIN_TOKEN`. Feeds are polled
+/// automatically every 15 minutes regardless.
 Future<Response> onRequest(RequestContext context) async {
-  if (context.request.method != HttpMethod.post) {
-    return Response(statusCode: 405, body: 'Method Not Allowed. Use POST.');
-  }
+  if (context.request.method != HttpMethod.post) return methodNotAllowed(['POST']);
+  requireAdmin(context);
 
-  final container = context.read<AppContainer>();
-  final newArticlesCount = await container.newsRepository.refreshAllFeeds();
+  final repo = context.read<AppContainer>().newsRepository;
+  final newArticlesCount = await repo.refreshAllFeeds();
 
   return Response.json(
     body: {
       'message': 'Feeds refreshed successfully',
       'newArticlesIngested': newArticlesCount,
-      'totalArticlesInStore': container.newsRepository.getArticles(limit: 9999).length,
+      'totalArticlesInStore': repo.articleCount,
     },
   );
 }

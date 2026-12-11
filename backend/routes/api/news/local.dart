@@ -12,7 +12,7 @@ Response onRequest(RequestContext context) {
 
   final city = params['city'] ?? user?.preferences.locationCity;
   final country = params['country'] ?? user?.preferences.locationCountry;
-  final limit = int.tryParse(params['limit'] ?? '15') ?? 15;
+  final limit = (int.tryParse(params['limit'] ?? '15') ?? 15).clamp(1, 100);
 
   final container = context.read<AppContainer>();
   final articles = container.newsRepository.getLocalNews(

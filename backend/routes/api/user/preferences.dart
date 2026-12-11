@@ -40,9 +40,19 @@ Future<Response> onRequest(RequestContext context) async {
       darkMode: json['darkMode'] as bool?,
     );
 
+    final rawName = (json['displayName'] as String?)?.trim();
+    if (rawName != null && (rawName.isEmpty || rawName.length > 60)) {
+      throw ApiException(400, 'displayName must be 1-60 characters.');
+    }
+    final rawAvatar = json['avatarUrl'] as String?;
+    final avatarUri = rawAvatar == null ? null : Uri.tryParse(rawAvatar.trim());
+    if (rawAvatar != null && (avatarUri == null || avatarUri.scheme != 'https' || avatarUri.host.isEmpty)) {
+      throw ApiException(400, 'avatarUrl must be an https:// URL.');
+    }
+
     final updatedUser = user.copyWith(
-      displayName: json['displayName'] as String?,
-      avatarUrl: json['avatarUrl'] as String?,
+      displayName: rawName,
+      avatarUrl: avatarUri?.toString(),
       preferences: updatedPrefs,
     );
 

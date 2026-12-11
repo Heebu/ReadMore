@@ -2,21 +2,24 @@ import 'package:backend/backend.dart';
 import 'package:dart_frog/dart_frog.dart';
 
 Response onRequest(RequestContext context, String category) {
-  if (context.request.method != HttpMethod.get) {
-    return Response(statusCode: 405, body: 'Method Not Allowed. Use GET.');
+  if (context.request.method != HttpMethod.get && context.request.method != HttpMethod.head) {
+    return methodNotAllowed(['GET']);
   }
-
-  // Clean trailing .xml if present
-  final cleanCategory = category.replaceAll('.xml', '');
-
-  final container = context.read<AppContainer>();
-  final xml = container.seoService.generateRssFeed(category: cleanCategory);
-
-  return Response(
+  final slug = category.endsWith('.xml') ? category.substring(0, category.length - 4) : category;
+  final seo = context.read<AppContainer>().seoService;
+  final xml = seo.generateRssFeed(category: slug);
+  if (xml == null) {
+    return Response(
+      statusCode: 404,
+      body: 'Unknown section "$slug".',
+      headers: {'Content-Type': 'text/plain; charset=utf-8'},
+    );
+  }
+  return cacheableResponse(
+    context,
     body: xml,
-    headers: {
-      'Content-Type': 'application/rss+xml; charset=utf-8',
-      'Cache-Control': 'public, max-age=600',
-    },
+    contentType: 'application/rss+xml; charset=utf-8',
+    maxAgeSeconds: 600,
+    lastModified: seo.latestPublishedAt(category: slug),
   );
 }

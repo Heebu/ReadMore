@@ -1,157 +1,195 @@
 import 'dart:convert';
-import 'dart:io';
+import 'dart:isolate';
 import 'dart:math';
+import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:news_models/news_models.dart';
 import '../storage/database_service.dart';
 
-/// Cryptographically secure authentication, SQLite user persistence,
-/// Google ID token verification, password reset, and JWT service.
+/// A user-facing authentication failure. [statusCode] is the HTTP status the
+/// route should answer with.
+class AuthException implements Exception {
+  AuthException(this.message, {this.statusCode = 400});
+  final String message;
+  final int statusCode;
+  @override
+  String toString() => message;
+}
+
+/// Authentication, SQLite user persistence, Google ID token verification,
+/// password reset, and JWT service.
 class AuthService {
+  AuthService({
+    String? jwtSecret,
+    this.googleClientId,
+    this.allowDemoGoogleLogin = false,
+    bool seedDemoUser = false,
+    this.passwordIterations = defaultPasswordIterations,
+    this.tokenDuration = const Duration(days: 7),
+    DatabaseService? db,
+    http.Client? httpClient,
+  })  : jwtSecret = jwtSecret ?? _testOnlySecret,
+        _db = db ?? DatabaseService.inMemory(),
+        _httpClient = httpClient ?? http.Client() {
+    if (seedDemoUser) _seedDemoUser();
+  }
+
+  /// PBKDF2-HMAC-SHA256 work factor. Hashing runs on a background isolate so
+  /// it never blocks request handling.
+  static const int defaultPasswordIterations = 210000;
+  static const int minPasswordLength = 8;
+  static const int maxResetAttempts = 5;
+  static const Duration resetCodeLifetime = Duration(minutes: 15);
+  static const demoEmail = 'demo@readmore.com';
+  static const demoPassword = 'Password123!';
+  static const _testOnlySecret = 'readmore-development-only-secret-do-not-use-in-production';
+
   final String jwtSecret;
   final String? googleClientId;
+
+  /// Development only: allow Google sign-in without an ID token so the demo
+  /// button works when no OAuth client is configured.
+  final bool allowDemoGoogleLogin;
+  final int passwordIterations;
   final Duration tokenDuration;
   final DatabaseService _db;
   final http.Client _httpClient;
 
-  AuthService({
-    String? jwtSecret,
-    String? googleClientId,
-    this.tokenDuration = const Duration(days: 7),
-    DatabaseService? db,
-    http.Client? httpClient,
-  })  : jwtSecret = jwtSecret ??
-            Platform.environment['READMORE_JWT_SECRET'] ??
-            'readmore_dev_jwt_secret_change_in_production_2026!',
-        googleClientId = googleClientId ?? Platform.environment['GOOGLE_CLIENT_ID'],
-        _db = db ?? DatabaseService.inMemory(),
-        _httpClient = httpClient ?? http.Client() {
-    _seedDefaultUser();
+  void _seedDemoUser() {
+    if (_db.getUserRecordByEmail(demoEmail) != null) return;
+    // Seeded synchronously with a low work factor; it is a public demo account.
+    final salt = _generateRandomSalt();
+    final hash = _pbkdf2(demoPassword, salt, 1000);
+    final user = _newUser(email: demoEmail, displayName: 'News Reader');
+    _db.upsertUser(user, passwordHash: _encodeHash(1000, salt, hash), lastActiveDate: _todayUtcString());
   }
 
-  void _seedDefaultUser() {
-    if (_db.getUserRecordByEmail('demo@readmore.com') == null) {
-      register(
-        email: 'demo@readmore.com',
-        password: 'Password123!',
-        displayName: 'News Reader',
-      );
-    }
-  }
+  // ---------------------------------------------------------------------------
+  // Registration & login
+  // ---------------------------------------------------------------------------
 
-  /// Register a new user with hashed password, persisted in SQLite.
-  User register({
+  Future<User> register({
     required String email,
     required String password,
     required String displayName,
     String? avatarUrl,
-  }) {
+  }) async {
     final normalizedEmail = email.trim().toLowerCase();
-    if (!normalizedEmail.contains('@') || !normalizedEmail.contains('.')) {
-      throw Exception('Please provide a valid email address.');
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(normalizedEmail)) {
+      throw AuthException('Please provide a valid email address.');
     }
+    _validateNewPassword(password);
     if (_db.getUserRecordByEmail(normalizedEmail) != null) {
-      throw Exception('A user with email $normalizedEmail already exists.');
-    }
-    if (password.length < 6) {
-      throw Exception('Password must be at least 6 characters long.');
+      throw AuthException('An account with this email already exists.', statusCode: 409);
     }
 
-    final userId = 'usr_${DateTime.now().millisecondsSinceEpoch}_${Random().nextInt(9999)}';
-    final salt = _generateRandomSalt();
-    final hash = _hashPassword(password, salt);
-
-    final user = User(
-      id: userId,
+    final passwordHash = await _hashPasswordAsync(password);
+    final trimmedName = displayName.trim();
+    final user = _newUser(
       email: normalizedEmail,
-      displayName: displayName.trim().isNotEmpty ? displayName.trim() : normalizedEmail.split('@').first,
-      avatarUrl: avatarUrl,
-      role: 'user',
-      createdAt: DateTime.now(),
-      preferences: const UserPreferences(),
-      readingStreakDays: 1,
-      articlesReadCount: 0,
+      displayName: trimmedName.isNotEmpty
+          ? (trimmedName.length > 60 ? trimmedName.substring(0, 60) : trimmedName)
+          : normalizedEmail.split('@').first,
+      avatarUrl: _safeHttpsUrl(avatarUrl),
     );
-
-    final today = _todayUtcString();
-    _db.upsertUser(user, passwordHash: '$hash\$$salt', lastActiveDate: today);
+    _db.upsertUser(user, passwordHash: passwordHash, lastActiveDate: _todayUtcString());
     return user;
   }
 
-  /// Authenticate user and return (User, JWT Token).
-  ({User user, String token}) login({
+  Future<({User user, String token})> login({
     required String email,
     required String password,
-  }) {
-    final normalizedEmail = email.trim().toLowerCase();
-    final record = _db.getUserRecordByEmail(normalizedEmail);
-    if (record == null || record.passwordHash == null) {
-      throw Exception('Invalid email or password.');
+  }) async {
+    final record = _db.getUserRecordByEmail(email.trim().toLowerCase());
+    final stored = record?.passwordHash;
+    // Always do the work so response timing does not reveal whether the
+    // account exists.
+    final ok = await _verifyPasswordAsync(password, stored ?? _dummyHash);
+    if (record == null || stored == null || !ok) {
+      throw AuthException('Invalid email or password.', statusCode: 401);
     }
 
-    final parts = record.passwordHash!.split('\$');
-    if (parts.length != 2) {
-      throw Exception('Invalid email or password.');
-    }
-    final expectedHash = parts[0];
-    final salt = parts[1];
-
-    final calculatedHash = _hashPassword(password, salt);
-    if (calculatedHash != expectedHash) {
-      throw Exception('Invalid email or password.');
+    if (_needsRehash(stored)) {
+      _db.rehashPassword(record.user.id, await _hashPasswordAsync(password));
     }
 
     final updatedUser = _touchDailyStreak(record.user, record.lastActiveDate);
-    final token = generateToken(updatedUser);
-
-    return (user: updatedUser, token: token);
+    return (user: updatedUser, token: generateToken(updatedUser));
   }
 
-  /// Verifies a Google Identity Services ID token against Google's tokeninfo
-  /// endpoint when provided. If [googleClientId] is configured on the server,
-  /// rejects requests without a valid verified ID token.
+  // ---------------------------------------------------------------------------
+  // Google sign-in
+  // ---------------------------------------------------------------------------
+
+  /// Signs in with a Google Identity Services ID token. The token is verified
+  /// with Google and must be issued for [googleClientId].
   Future<({User user, String token, bool verifiedByGoogle})> verifyAndLoginWithGoogle({
     String? idToken,
     String? email,
     String? displayName,
     String? avatarUrl,
   }) async {
-    var resolvedEmail = email;
-    var resolvedName = displayName;
-    var resolvedAvatar = avatarUrl;
-    var verified = false;
+    final token = idToken?.trim() ?? '';
 
-    if (idToken != null && idToken.trim().isNotEmpty) {
-      final uri = Uri.https('oauth2.googleapis.com', '/tokeninfo', {'id_token': idToken.trim()});
-      final resp = await _httpClient.get(uri).timeout(const Duration(seconds: 5));
-      if (resp.statusCode != 200) {
-        throw Exception('Google ID token verification failed.');
+    if (token.isEmpty) {
+      if (!allowDemoGoogleLogin) {
+        throw AuthException('A Google ID token is required.', statusCode: 401);
       }
-      final claims = jsonDecode(resp.body) as Map<String, dynamic>;
-      if (claims['email_verified'] != 'true' && claims['email_verified'] != true) {
-        throw Exception('Google account email is not verified.');
-      }
-      if (googleClientId != null && googleClientId!.isNotEmpty && claims['aud'] != googleClientId) {
-        throw Exception('Google token audience mismatch.');
-      }
-      resolvedEmail = claims['email'] as String?;
-      resolvedName = claims['name'] as String? ?? claims['given_name'] as String?;
-      resolvedAvatar = claims['picture'] as String?;
-      verified = true;
-    } else if (googleClientId != null && googleClientId!.isNotEmpty) {
-      throw Exception('Google ID token is required in production mode.');
+      // Development demo only: no Google client configured.
+      final result = loginOrRegisterOAuth(
+        email: (email?.trim().isNotEmpty ?? false) ? email!.trim() : 'alex.rivera@readmore.org',
+        displayName: (displayName?.trim().isNotEmpty ?? false) ? displayName!.trim() : 'Alex Rivera',
+        avatarUrl: _safeHttpsUrl(avatarUrl),
+      );
+      return (user: result.user, token: result.token, verifiedByGoogle: false);
+    }
+
+    final clientId = googleClientId;
+    if (clientId == null || clientId.isEmpty) {
+      throw AuthException('Google sign-in is not configured on this server.', statusCode: 503);
+    }
+
+    final uri = Uri.https('oauth2.googleapis.com', '/tokeninfo', {'id_token': token});
+    final http.Response resp;
+    try {
+      resp = await _httpClient.get(uri).timeout(const Duration(seconds: 5));
+    } catch (_) {
+      throw AuthException('Could not reach Google to verify sign-in.', statusCode: 503);
+    }
+    if (resp.statusCode != 200) {
+      throw AuthException('Google ID token verification failed.', statusCode: 401);
+    }
+    final claims = jsonDecode(resp.body) as Map<String, dynamic>;
+    if (claims['aud'] != clientId) {
+      throw AuthException('Google token was not issued for this app.', statusCode: 401);
+    }
+    final iss = claims['iss'];
+    if (iss != 'accounts.google.com' && iss != 'https://accounts.google.com') {
+      throw AuthException('Google token issuer is invalid.', statusCode: 401);
+    }
+    final exp = int.tryParse('${claims['exp']}');
+    if (exp == null || DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000 >= exp) {
+      throw AuthException('Google token has expired.', statusCode: 401);
+    }
+    if (claims['email_verified'] != 'true' && claims['email_verified'] != true) {
+      throw AuthException('Google account email is not verified.', statusCode: 401);
+    }
+    final verifiedEmail = (claims['email'] as String?)?.trim();
+    if (verifiedEmail == null || verifiedEmail.isEmpty) {
+      throw AuthException('Google token has no email address.', statusCode: 401);
     }
 
     final result = loginOrRegisterOAuth(
-      email: (resolvedEmail?.trim().isNotEmpty == true) ? resolvedEmail!.trim() : 'alex.rivera@readmore.org',
-      displayName: (resolvedName?.trim().isNotEmpty == true) ? resolvedName!.trim() : 'Alex Rivera',
-      avatarUrl: resolvedAvatar,
+      email: verifiedEmail,
+      displayName: claims['name'] as String? ?? claims['given_name'] as String? ?? '',
+      avatarUrl: _safeHttpsUrl(claims['picture'] as String?),
     );
-    return (user: result.user, token: result.token, verifiedByGoogle: verified);
+    return (user: result.user, token: result.token, verifiedByGoogle: true);
   }
 
-  /// Authenticate or register an OAuth reader and persist in SQLite.
+  /// Signs in or registers a reader whose identity was already verified by an
+  /// OAuth provider. Never call this with an unverified email.
   ({User user, String token}) loginOrRegisterOAuth({
     required String email,
     required String displayName,
@@ -161,17 +199,11 @@ class AuthService {
     final existing = _db.getUserRecordByEmail(normalizedEmail);
     User user;
     if (existing == null) {
-      final userId = 'usr_oauth_${DateTime.now().millisecondsSinceEpoch}_${Random().nextInt(9999)}';
-      user = User(
-        id: userId,
+      user = _newUser(
         email: normalizedEmail,
         displayName: displayName.trim().isNotEmpty ? displayName.trim() : 'Google Reader',
         avatarUrl: avatarUrl,
-        role: 'user',
-        createdAt: DateTime.now(),
-        preferences: const UserPreferences(),
-        readingStreakDays: 1,
-        articlesReadCount: 0,
+        idPrefix: 'usr_oauth',
       );
       _db.upsertUser(user, lastActiveDate: _todayUtcString());
     } else {
@@ -180,66 +212,86 @@ class AuthService {
         user = updateUser(user.copyWith(avatarUrl: avatarUrl));
       }
     }
-
-    final token = generateToken(user);
-    return (user: user, token: token);
+    return (user: user, token: generateToken(user));
   }
 
-  /// Issues a short-lived password reset code (15 minutes) for an email.
-  String requestPasswordReset(String email) {
+  // ---------------------------------------------------------------------------
+  // Password reset & change
+  // ---------------------------------------------------------------------------
+
+  /// Issues a 6-digit reset code valid for 15 minutes, replacing any earlier
+  /// code. Returns `null` when no account exists — callers must answer the
+  /// same way in both cases so accounts cannot be discovered.
+  String? requestPasswordReset(String email) {
     final record = _db.getUserRecordByEmail(email.trim().toLowerCase());
-    if (record == null) {
-      throw Exception('No account found with that email address.');
-    }
-    final code = (100000 + Random.secure().nextInt(899999)).toString();
-    _db.saveResetToken(
-      code,
+    if (record == null) return null;
+    final code = (100000 + Random.secure().nextInt(900000)).toString();
+    _db.saveResetCode(
       record.user.id,
-      DateTime.now().toUtc().add(const Duration(minutes: 15)),
+      _hashResetCode(record.user.id, code),
+      DateTime.now().toUtc().add(resetCodeLifetime),
     );
     return code;
   }
 
-  /// Consumes a password reset code and sets a new salted password hash.
-  void resetPassword({required String token, required String newPassword}) {
-    if (newPassword.length < 6) {
-      throw Exception('New password must be at least 6 characters long.');
+  /// Consumes a reset code for [email]. Each account allows
+  /// [maxResetAttempts] wrong guesses before the code is revoked.
+  Future<void> resetPassword({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) async {
+    _validateNewPassword(newPassword);
+    final invalid = AuthException('Invalid or expired password reset code.');
+
+    final record = _db.getUserRecordByEmail(email.trim().toLowerCase());
+    if (record == null) throw invalid;
+    final userId = record.user.id;
+    final reset = _db.getResetCode(userId);
+    if (reset == null) throw invalid;
+
+    if (DateTime.now().toUtc().isAfter(reset.expiresAt) || reset.attempts >= maxResetAttempts) {
+      _db.deleteResetCode(userId);
+      throw invalid;
     }
-    final resetRecord = _db.consumeResetToken(token.trim());
-    if (resetRecord == null) {
-      throw Exception('Invalid or expired password reset code.');
+    if (!_constantTimeEquals(_hashResetCode(userId, code.trim()), reset.codeHash)) {
+      _db.incrementResetAttempts(userId);
+      if (reset.attempts + 1 >= maxResetAttempts) _db.deleteResetCode(userId);
+      throw invalid;
     }
-    if (DateTime.now().toUtc().isAfter(resetRecord.expiresAt)) {
-      throw Exception('Password reset code has expired.');
-    }
-    final salt = _generateRandomSalt();
-    final hash = _hashPassword(newPassword, salt);
-    _db.updatePasswordHash(resetRecord.userId, '$hash\$$salt');
+
+    _db.deleteResetCode(userId);
+    _db.updatePasswordHash(userId, await _hashPasswordAsync(newPassword));
   }
 
-  /// Allows an authenticated user to change their password after verifying current password.
-  void changePassword({
+  Future<void> changePassword({
     required String userId,
     required String currentPassword,
     required String newPassword,
-  }) {
-    if (newPassword.length < 6) {
-      throw Exception('New password must be at least 6 characters long.');
-    }
+  }) async {
+    _validateNewPassword(newPassword);
     final record = _db.getUserRecordById(userId);
-    if (record == null) {
-      throw Exception('User not found.');
+    if (record == null) throw AuthException('User not found.', statusCode: 404);
+    final stored = record.passwordHash;
+    // Accounts created through Google have no password yet and may set one.
+    if (stored != null && !await _verifyPasswordAsync(currentPassword, stored)) {
+      throw AuthException('Current password is incorrect.', statusCode: 401);
     }
-    if (record.passwordHash != null) {
-      final parts = record.passwordHash!.split('\$');
-      if (parts.length == 2 && _hashPassword(currentPassword, parts[1]) != parts[0]) {
-        throw Exception('Current password is incorrect.');
-      }
-    }
-    final salt = _generateRandomSalt();
-    final hash = _hashPassword(newPassword, salt);
-    _db.updatePasswordHash(userId, '$hash\$$salt');
+    _db.updatePasswordHash(userId, await _hashPasswordAsync(newPassword));
   }
+
+  void _validateNewPassword(String password) {
+    if (password.length < minPasswordLength) {
+      throw AuthException('Password must be at least $minPasswordLength characters long.');
+    }
+    if (password.length > 256) {
+      throw AuthException('Password is too long.');
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Users
+  // ---------------------------------------------------------------------------
 
   User? getUserById(String userId) => _db.getUserRecordById(userId)?.user;
 
@@ -247,7 +299,7 @@ class AuthService {
 
   User updateUser(User updatedUser) {
     if (_db.getUserRecordById(updatedUser.id) == null) {
-      throw Exception('User not found.');
+      throw AuthException('User not found.', statusCode: 404);
     }
     _db.upsertUser(updatedUser);
     return updatedUser;
@@ -287,124 +339,197 @@ class AuthService {
 
   String _todayUtcString() => DateTime.now().toUtc().toIso8601String().substring(0, 10);
 
-  /// Upgrade user's subscription tier to 'pro' and enable ad-free mode.
+  User _newUser({
+    required String email,
+    required String displayName,
+    String? avatarUrl,
+    String idPrefix = 'usr',
+  }) {
+    final rand = Random.secure();
+    final suffix = List.generate(8, (_) => rand.nextInt(36).toRadixString(36)).join();
+    return User(
+      id: '${idPrefix}_${DateTime.now().millisecondsSinceEpoch}_$suffix',
+      email: email,
+      displayName: displayName,
+      avatarUrl: avatarUrl,
+      role: 'user',
+      createdAt: DateTime.now(),
+      preferences: const UserPreferences(),
+      readingStreakDays: 1,
+      articlesReadCount: 0,
+    );
+  }
+
+  /// Grants Pro. Only call this after a payment provider has confirmed the
+  /// charge (or in development).
   User upgradeSubscription(String userId, {String plan = 'annual', String paymentMethod = 'stripe'}) {
     final user = getUserById(userId);
-    if (user == null) {
-      throw Exception('User not found.');
-    }
-    final updated = user.copyWith(
-      subscriptionTier: 'pro',
-      adFreeEnabled: true,
-    );
-    return updateUser(updated);
+    if (user == null) throw AuthException('User not found.', statusCode: 404);
+    return updateUser(user.copyWith(subscriptionTier: 'pro', adFreeEnabled: true));
   }
 
-  /// Cancel user's Pro subscription and revert to free tier.
   User cancelSubscription(String userId) {
     final user = getUserById(userId);
-    if (user == null) {
-      throw Exception('User not found.');
-    }
-    final updated = user.copyWith(
-      subscriptionTier: 'free',
-      adFreeEnabled: false,
-    );
-    return updateUser(updated);
+    if (user == null) throw AuthException('User not found.', statusCode: 404);
+    return updateUser(user.copyWith(subscriptionTier: 'free', adFreeEnabled: false));
   }
 
-  /// Toggle ad-free viewing preference for Pro subscribers.
+  /// Toggles ad-free viewing. Only Pro subscribers can turn it on.
   User toggleAdFree(String userId) {
     final user = getUserById(userId);
-    if (user == null) {
-      throw Exception('User not found.');
+    if (user == null) throw AuthException('User not found.', statusCode: 404);
+    if (!user.adFreeEnabled && !user.isPro) {
+      throw AuthException('Ad-free reading is part of ReadMore Pro.', statusCode: 403);
     }
-    final updated = user.copyWith(
-      adFreeEnabled: !user.adFreeEnabled,
-    );
-    return updateUser(updated);
+    return updateUser(user.copyWith(adFreeEnabled: !user.adFreeEnabled));
   }
 
-  /// Generate an RFC 7519 compliant HMAC-SHA256 JWT.
+  // ---------------------------------------------------------------------------
+  // JWT
+  // ---------------------------------------------------------------------------
+
+  /// Generates an HS256 JWT. `ver` ties the token to the user's current
+  /// password so changing or resetting it signs out every other session.
   String generateToken(User user) {
-    final header = {
-      'alg': 'HS256',
-      'typ': 'JWT',
-    };
-
     final now = DateTime.now().toUtc();
-    final expiry = now.add(tokenDuration);
-
     final payload = {
       'sub': user.id,
       'email': user.email,
       'name': user.displayName,
       'role': user.role,
+      'ver': _db.getUserRecordById(user.id)?.tokenVersion ?? 0,
       'iat': now.millisecondsSinceEpoch ~/ 1000,
-      'exp': expiry.millisecondsSinceEpoch ~/ 1000,
+      'exp': now.add(tokenDuration).millisecondsSinceEpoch ~/ 1000,
     };
-
-    final headerB64 = _base64UrlEncode(jsonEncode(header));
+    final headerB64 = _base64UrlEncode(jsonEncode({'alg': 'HS256', 'typ': 'JWT'}));
     final payloadB64 = _base64UrlEncode(jsonEncode(payload));
     final unsignedToken = '$headerB64.$payloadB64';
-
-    final signature = _signHmac(unsignedToken, jwtSecret);
-    return '$unsignedToken.$signature';
+    return '$unsignedToken.${_signHmac(unsignedToken, jwtSecret)}';
   }
 
-  /// Verify and decode JWT token into claims map, returning null if invalid or expired.
+  /// Verifies signature, algorithm and expiry, returning the claims or null.
   Map<String, dynamic>? verifyToken(String token) {
     try {
       final parts = token.split('.');
       if (parts.length != 3) return null;
-
-      final headerB64 = parts[0];
-      final payloadB64 = parts[1];
-      final signatureB64 = parts[2];
-
-      final unsignedToken = '$headerB64.$payloadB64';
-      final expectedSignature = _signHmac(unsignedToken, jwtSecret);
-
-      if (signatureB64 != expectedSignature) {
+      final unsignedToken = '${parts[0]}.${parts[1]}';
+      if (!_constantTimeEquals(parts[2], _signHmac(unsignedToken, jwtSecret))) {
         return null;
       }
+      final header = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(parts[0]))))
+          as Map<String, dynamic>;
+      if (header['alg'] != 'HS256') return null;
 
-      final payloadJson = utf8.decode(base64Url.decode(base64Url.normalize(payloadB64)));
-      final claims = jsonDecode(payloadJson) as Map<String, dynamic>;
-
-      final exp = claims['exp'] as int?;
-      if (exp != null) {
-        final expiry = DateTime.fromMillisecondsSinceEpoch(exp * 1000, isUtc: true);
-        if (DateTime.now().toUtc().isAfter(expiry)) {
-          return null;
-        }
-      }
-
+      final claims = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))))
+          as Map<String, dynamic>;
+      final exp = claims['exp'];
+      if (exp is! int) return null;
+      if (DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000 >= exp) return null;
       return claims;
     } catch (_) {
       return null;
     }
   }
 
+  /// Resolves the signed-in user for a bearer token, rejecting tokens issued
+  /// before the user's last password change.
+  User? authenticate(String token) {
+    final claims = verifyToken(token);
+    final sub = claims?['sub'];
+    if (sub is! String) return null;
+    final record = _db.getUserRecordById(sub);
+    if (record == null) return null;
+    final ver = claims!['ver'] is int ? claims['ver'] as int : 0;
+    if (ver != record.tokenVersion) return null;
+    return record.user;
+  }
+
   String _signHmac(String data, String key) {
-    final hmac = Hmac(sha256, utf8.encode(key));
-    final digest = hmac.convert(utf8.encode(data));
+    final digest = Hmac(sha256, utf8.encode(key)).convert(utf8.encode(data));
     return base64Url.encode(digest.bytes).replaceAll('=', '');
   }
 
-  String _base64UrlEncode(String input) {
-    return base64Url.encode(utf8.encode(input)).replaceAll('=', '');
+  String _base64UrlEncode(String input) => base64Url.encode(utf8.encode(input)).replaceAll('=', '');
+
+  // ---------------------------------------------------------------------------
+  // Password hashing (PBKDF2-HMAC-SHA256)
+  // ---------------------------------------------------------------------------
+  //
+  // Stored as `pbkdf2_sha256$<iterations>$<salt>$<hash>`. Hashes from older
+  // builds (`<sha256>$<salt>`) still verify and are upgraded on next login.
+
+  /// Same work factor as a real hash, so a missing account costs as much
+  /// time as a wrong password.
+  String get _dummyHash => _encodeHash(passwordIterations, 'AAAAAAAAAAAAAAAAAAAAAA', 'invalid');
+
+  Future<String> _hashPasswordAsync(String password) async {
+    final salt = _generateRandomSalt();
+    final iterations = passwordIterations;
+    final hash = await Isolate.run(() => _pbkdf2(password, salt, iterations));
+    return _encodeHash(iterations, salt, hash);
   }
 
-  String _hashPassword(String password, String salt) {
-    final bytes = utf8.encode('$salt:$password:$salt');
-    final digest = sha256.convert(bytes);
-    return digest.toString();
+  Future<bool> _verifyPasswordAsync(String password, String stored) async {
+    final parts = stored.split('\$');
+    if (parts.length == 4 && parts[0] == 'pbkdf2_sha256') {
+      final iterations = int.tryParse(parts[1]);
+      if (iterations == null || iterations < 1) return false;
+      final salt = parts[2];
+      final computed = await Isolate.run(() => _pbkdf2(password, salt, iterations));
+      return _constantTimeEquals(computed, parts[3]);
+    }
+    if (parts.length == 2) {
+      final legacy = sha256.convert(utf8.encode('${parts[1]}:$password:${parts[1]}')).toString();
+      return _constantTimeEquals(legacy, parts[0]);
+    }
+    return false;
+  }
+
+  bool _needsRehash(String stored) {
+    final parts = stored.split('\$');
+    if (parts.length != 4 || parts[0] != 'pbkdf2_sha256') return true;
+    return (int.tryParse(parts[1]) ?? 0) < passwordIterations;
+  }
+
+  static String _encodeHash(int iterations, String salt, String hash) =>
+      'pbkdf2_sha256\$$iterations\$$salt\$$hash';
+
+  static String _pbkdf2(String password, String salt, int iterations) {
+    final hmac = Hmac(sha256, utf8.encode(password));
+    final block = Uint8List.fromList([...utf8.encode(salt), 0, 0, 0, 1]);
+    var u = hmac.convert(block).bytes;
+    final out = Uint8List.fromList(u);
+    for (var i = 1; i < iterations; i++) {
+      u = hmac.convert(u).bytes;
+      for (var j = 0; j < out.length; j++) {
+        out[j] ^= u[j];
+      }
+    }
+    return base64Url.encode(out).replaceAll('=', '');
+  }
+
+  String _hashResetCode(String userId, String code) =>
+      Hmac(sha256, utf8.encode(jwtSecret)).convert(utf8.encode('reset:$userId:$code')).toString();
+
+  static bool _constantTimeEquals(String a, String b) {
+    final ab = utf8.encode(a);
+    final bb = utf8.encode(b);
+    var diff = ab.length ^ bb.length;
+    for (var i = 0; i < ab.length && i < bb.length; i++) {
+      diff |= ab[i] ^ bb[i];
+    }
+    return diff == 0;
   }
 
   String _generateRandomSalt([int length = 16]) {
     final rand = Random.secure();
-    final values = List<int>.generate(length, (i) => rand.nextInt(256));
-    return base64Url.encode(values).replaceAll('=', '');
+    return base64Url.encode(List<int>.generate(length, (_) => rand.nextInt(256))).replaceAll('=', '');
+  }
+
+  static String? _safeHttpsUrl(String? url) {
+    if (url == null) return null;
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) return null;
+    return uri.toString();
   }
 }

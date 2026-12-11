@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
@@ -11,25 +12,29 @@ class RssParser {
 
   RssParser({http.Client? client}) : _client = client ?? http.Client();
 
+  /// Identifies the crawler honestly so publishers can recognise, rate-limit
+  /// or block it.
+  static const userAgent = 'ReadMoreBot/1.0 (+https://readmore.news/about/bot)';
+
   Future<List<Article>> fetchFeed(FeedDefinition feed) async {
     try {
       final response = await _client.get(
         Uri.parse(feed.url),
         headers: {
-          'User-Agent':
-              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 ReadMoreBot/1.0',
-          'Accept': 'application/rss+xml, application/xml, text/xml, */*',
+          'User-Agent': userAgent,
+          'Accept': 'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.1',
         },
       ).timeout(const Duration(seconds: 12));
 
       if (response.statusCode != 200) {
+        stderr.writeln('[feeds] ${feed.id}: HTTP ${response.statusCode} from ${feed.url}');
         return [];
       }
 
       final body = utf8.decode(response.bodyBytes, allowMalformed: true);
       return parseXml(body, feed);
-    } catch (_) {
-      // In production, log error or report to telemetry
+    } catch (e) {
+      stderr.writeln('[feeds] ${feed.id}: fetch failed: $e');
       return [];
     }
   }
@@ -85,7 +90,9 @@ class RssParser {
 
     final pubDateStr = _getElementText(item, 'pubDate');
     final dcDateStr = _getElementText(item, 'dc:date');
-    final publishedAt = _parseDateTime(pubDateStr.isNotEmpty ? pubDateStr : dcDateStr);
+    // Items without a usable date are skipped rather than shown as brand new.
+    final publishedAt = _publishedAt(pubDateStr.isNotEmpty ? pubDateStr : dcDateStr);
+    if (publishedAt == null) return null;
 
     final imageUrl = _extractImageUrl(item, rawDesc, contentEncoded);
     final tags = _extractTags(item);
@@ -143,7 +150,8 @@ class RssParser {
 
     final updatedStr = _getElementText(entry, 'updated');
     final publishedStr = _getElementText(entry, 'published');
-    final publishedAt = _parseDateTime(publishedStr.isNotEmpty ? publishedStr : updatedStr);
+    final publishedAt = _publishedAt(publishedStr.isNotEmpty ? publishedStr : updatedStr);
+    if (publishedAt == null) return null;
 
     final imageUrl = _extractImageUrl(entry, summaryRaw, contentRaw);
     final tags = _extractTags(entry);
@@ -298,84 +306,6 @@ class RssParser {
     return text.trim();
   }
 
-  /// Attempts to fetch richer multi-paragraph article text from [url] when an
-  /// RSS feed only supplied a brief snippet. Fails fast and returns null if
-  /// blocked, timed out, or no cleaner long-form content is found.
-  Future<String?> fetchReadableContent(String url) async {
-    try {
-      final uri = Uri.tryParse(url.trim());
-      if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
-        return null;
-      }
-      final response = await _client.get(
-        uri,
-        headers: {
-          'User-Agent':
-              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 ReadMoreBot/1.0',
-          'Accept': 'text/html,application/xhtml+xml',
-        },
-      ).timeout(const Duration(seconds: 3));
-
-      if (response.statusCode != 200) return null;
-      final contentType = response.headers['content-type'] ?? '';
-      if (!contentType.contains('html') && !contentType.contains('xml')) {
-        return null;
-      }
-
-      var html = utf8.decode(response.bodyBytes, allowMalformed: true);
-      // Narrow to <article> or <main> if present to avoid header/footer chrome
-      final articleMatch = RegExp(
-        r'<article\b[^>]*>([\s\S]*?)</article>',
-        caseSensitive: false,
-      ).firstMatch(html);
-      if (articleMatch != null && (articleMatch.group(1)?.length ?? 0) > 400) {
-        html = articleMatch.group(1)!;
-      } else {
-        final mainMatch = RegExp(
-          r'<main\b[^>]*>([\s\S]*?)</main>',
-          caseSensitive: false,
-        ).firstMatch(html);
-        if (mainMatch != null && (mainMatch.group(1)?.length ?? 0) > 400) {
-          html = mainMatch.group(1)!;
-        }
-      }
-
-      // Remove script, style, nav, aside, footer, noscript blocks
-      html = html.replaceAll(
-        RegExp(
-          r'<(script|style|nav|aside|footer|noscript|svg|form)[^>]*>[\s\S]*?</\1>',
-          caseSensitive: false,
-        ),
-        '',
-      );
-
-      final paragraphs = <String>[];
-      final pMatches = RegExp(r'<p\b[^>]*>([\s\S]*?)</p>', caseSensitive: false)
-          .allMatches(html);
-      for (final m in pMatches) {
-        final rawP = m.group(1) ?? '';
-        final cleaned = _cleanHtmlStatic(rawP);
-        if (cleaned.length < 60) continue;
-        final lower = cleaned.toLowerCase();
-        if (lower.contains('cookie') && lower.contains('accept') ||
-            lower.contains('all rights reserved') ||
-            lower.contains('subscribe to read') ||
-            lower.contains('sign up for our newsletter') ||
-            lower.contains('javascript is disabled')) {
-          continue;
-        }
-        paragraphs.add(cleaned);
-        if (paragraphs.length >= 10) break;
-      }
-
-      if (paragraphs.length < 2) return null;
-      final joined = paragraphs.join('\n\n');
-      return joined.length >= 350 ? joined : null;
-    } catch (_) {
-      return null;
-    }
-  }
-
   static String _decodeHtmlEntities(String input) {
     if (!input.contains('&')) return input;
 
@@ -457,7 +387,22 @@ class RssParser {
 
   static DateTime parseDate(String? dateStr) => _parseDateTimeStatic(dateStr);
 
-  DateTime _parseDateTime(String? dateStr) => _parseDateTimeStatic(dateStr);
+  /// Parses a feed date, returning null when it cannot be understood.
+  static DateTime? tryParseDate(String? dateStr) {
+    if (dateStr == null || dateStr.trim().isEmpty) return null;
+    final raw = dateStr.trim();
+    return (DateTime.tryParse(raw) ?? _tryParseRfc822(raw) ?? _tryParseTextualDate(raw))?.toLocal();
+  }
+
+  /// Publication time for an item: null if missing/unparseable, and never in
+  /// the future (some feeds schedule items ahead or send bad time zones).
+  static DateTime? _publishedAt(String? dateStr) {
+    final parsed = tryParseDate(dateStr);
+    if (parsed == null) return null;
+    final now = DateTime.now();
+    return parsed.isAfter(now) ? now : parsed;
+  }
+
 
   static DateTime _parseDateTimeStatic(String? dateStr) {
     if (dateStr == null || dateStr.trim().isEmpty) {

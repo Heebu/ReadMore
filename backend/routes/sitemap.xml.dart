@@ -2,18 +2,15 @@ import 'package:backend/backend.dart';
 import 'package:dart_frog/dart_frog.dart';
 
 Response onRequest(RequestContext context) {
-  if (context.request.method != HttpMethod.get) {
-    return Response(statusCode: 405, body: 'Method Not Allowed. Use GET.');
+  if (context.request.method != HttpMethod.get && context.request.method != HttpMethod.head) {
+    return methodNotAllowed(['GET']);
   }
-
-  final container = context.read<AppContainer>();
-  final xml = container.seoService.generateStandardSitemap();
-
-  return Response(
-    body: xml,
-    headers: {
-      'Content-Type': 'application/xml; charset=utf-8',
-      'Cache-Control': 'public, max-age=3600',
-    },
+  final seo = context.read<AppContainer>().seoService;
+  return cacheableResponse(
+    context,
+    body: seo.generateStandardSitemap(),
+    contentType: 'application/xml; charset=utf-8',
+    maxAgeSeconds: 3600,
+    lastModified: seo.latestPublishedAt(),
   );
 }

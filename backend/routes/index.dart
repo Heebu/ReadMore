@@ -25,7 +25,8 @@ Response onRequest(RequestContext context) {
           '/api/user/preferences',
         ],
         'widgets': ['/api/widgets/weather', '/api/widgets/markets', '/api/widgets/trending'],
-        'seo': ['/sitemap.xml', '/sitemap_news.xml'],
+        'seo': ['/robots.txt', '/sitemap.xml', '/sitemap_news.xml', '/rss.xml', '/rss/{section}.xml'],
+        'pages': ['/news/{section}/{slug}-{id}', '/section/{slug}', '/article/{id}'],
       },
     },
   );

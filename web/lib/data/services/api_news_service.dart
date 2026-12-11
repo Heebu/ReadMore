@@ -543,17 +543,12 @@ class ApiNewsService implements NewsService {
     return getTrendingArticles();
   }
 
-  /// Triggers backend RSS ingestion via POST /api/news/refresh.
+  /// Re-syncs the latest stories. The backend polls publishers every 15
+  /// minutes on its own; forcing a poll (POST /api/news/refresh) is an
+  /// admin-only operation, so readers just reload what is already ingested.
   Future<int> refreshFeedsAsync() async {
     try {
-      final uri = Uri.parse('$baseUrl/news/refresh');
-      final response = await _client.post(uri, headers: _headers(jsonContent: false)).timeout(const Duration(seconds: 10));
-      if (response.statusCode == 200) {
-        _isBackendConnected = true;
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
-        await syncAllAsync();
-        return (data['newArticlesIngested'] as num?)?.toInt() ?? 0;
-      }
+      await syncAllAsync();
     } catch (_) {}
     return 0;
   }
@@ -908,7 +903,7 @@ class ApiNewsService implements NewsService {
             headers: _headers(),
             body: jsonEncode({'email': email, 'password': password}),
           )
-          .timeout(const Duration(seconds: 4));
+          .timeout(const Duration(seconds: 15));
 
       final data = _tryDecodeMap(response.body);
       if (response.statusCode == 200 && data != null) {
@@ -944,7 +939,7 @@ class ApiNewsService implements NewsService {
               if (avatarUrl != null) 'avatarUrl': avatarUrl,
             }),
           )
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 15));
 
       final data = _tryDecodeMap(response.body);
       if (response.statusCode == 200 && data != null) {
@@ -977,7 +972,7 @@ class ApiNewsService implements NewsService {
               'displayName': displayName,
             }),
           )
-          .timeout(const Duration(seconds: 4));
+          .timeout(const Duration(seconds: 15));
 
       final data = _tryDecodeMap(response.body);
       if (response.statusCode == 201 && data != null) {
@@ -1011,6 +1006,7 @@ class ApiNewsService implements NewsService {
 
   /// Resets password using reset code via POST /api/auth/reset_password.
   Future<Map<String, dynamic>?> resetPasswordAsync({
+    required String email,
     required String token,
     required String newPassword,
   }) async {
@@ -1020,9 +1016,9 @@ class ApiNewsService implements NewsService {
           .post(
             uri,
             headers: _headers(),
-            body: jsonEncode({'token': token, 'newPassword': newPassword}),
+            body: jsonEncode({'email': email, 'code': token, 'newPassword': newPassword}),
           )
-          .timeout(const Duration(seconds: 4));
+          .timeout(const Duration(seconds: 15));
 
       final data = _tryDecodeMap(response.body);
       if (response.statusCode == 200 && data != null) {
@@ -1051,10 +1047,13 @@ class ApiNewsService implements NewsService {
               'newPassword': newPassword,
             }),
           )
-          .timeout(const Duration(seconds: 4));
+          .timeout(const Duration(seconds: 15));
 
       final data = _tryDecodeMap(response.body);
       if (response.statusCode == 200 && data != null) {
+        // Changing the password signs out other sessions and issues a new token.
+        final newToken = data['token'] as String?;
+        if (newToken != null) setAuthToken(newToken);
         return data;
       }
       return {'error': data?['error'] ?? 'Unable to update password.'};

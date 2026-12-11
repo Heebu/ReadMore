@@ -1,42 +1,25 @@
-import 'dart:convert';
 import 'package:backend/backend.dart';
 import 'package:dart_frog/dart_frog.dart';
 
+/// Google sign-in. Requires a Google Identity Services ID token issued for
+/// this server's `GOOGLE_CLIENT_ID`. In development without a client ID, a
+/// demo sign-in without a token is allowed.
 Future<Response> onRequest(RequestContext context) async {
-  if (context.request.method != HttpMethod.post) {
-    return Response(statusCode: 405, body: 'Method Not Allowed. Use POST.');
-  }
+  if (context.request.method != HttpMethod.post) return methodNotAllowed(['POST']);
 
-  try {
-    final bodyStr = await context.request.body();
-    final json = bodyStr.trim().isNotEmpty
-        ? jsonDecode(bodyStr) as Map<String, dynamic>
-        : <String, dynamic>{};
+  final json = await readJsonBody(context);
+  final result = await context.read<AppContainer>().authService.verifyAndLoginWithGoogle(
+        idToken: optString(json, 'idToken'),
+        email: optString(json, 'email'),
+        displayName: optString(json, 'displayName'),
+        avatarUrl: optString(json, 'avatarUrl'),
+      );
 
-    final idToken = json['idToken'] as String?;
-    final email = json['email'] as String?;
-    final displayName = json['displayName'] as String?;
-    final avatarUrl = json['avatarUrl'] as String?;
-
-    final container = context.read<AppContainer>();
-    final result = await container.authService.verifyAndLoginWithGoogle(
-      idToken: idToken,
-      email: email,
-      displayName: displayName,
-      avatarUrl: avatarUrl,
-    );
-
-    return Response.json(
-      body: {
-        'token': result.token,
-        'user': result.user.toJson(),
-        'verifiedByGoogle': result.verifiedByGoogle,
-      },
-    );
-  } catch (e) {
-    return Response.json(
-      statusCode: 401,
-      body: {'error': e.toString().replaceAll('Exception: ', '')},
-    );
-  }
+  return Response.json(
+    body: {
+      'token': result.token,
+      'user': result.user.toJson(),
+      'verifiedByGoogle': result.verifiedByGoogle,
+    },
+  );
 }

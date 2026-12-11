@@ -574,7 +574,7 @@ class _UserSettingsViewState extends State<UserSettingsView> {
               AppTextField(
                 key: const ValueKey('profile-new-password-input'),
                 value: _newPasswordDraft,
-                placeholder: 'New password (6+ chars)',
+                placeholder: 'New password (8+ chars)',
                 ariaLabel: 'New password',
                 obscureText: true,
                 backgroundColor: vm.isDarkMode ? AppColors.darkInput : AppColors.lightInput,
@@ -623,7 +623,7 @@ class _UserSettingsViewState extends State<UserSettingsView> {
                 child: AppTextField(
                   key: const ValueKey('profile-new-password-input'),
                   value: _newPasswordDraft,
-                  placeholder: 'New password (6+ chars)',
+                  placeholder: 'New password (8+ chars)',
                   ariaLabel: 'New password',
                   obscureText: true,
                   backgroundColor: vm.isDarkMode ? AppColors.darkInput : AppColors.lightInput,

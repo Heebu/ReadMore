@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:news_models/news_models.dart';
 import '../storage/database_service.dart';
+import '../user/engagement_service.dart' show uniqueId;
 import 'feed_catalog.dart';
 import 'rss_parser.dart';
 
@@ -60,13 +62,115 @@ class NewsRepository {
     'reviews', 'worth', 'right', 'grab', 'picks', 'lowest', 'ever', 'ahead',
   };
 
-  NewsRepository({RssParser? parser, DatabaseService? db})
-      : _parser = parser ?? RssParser(),
+  /// [seedDemoContent] loads clearly labelled demo stories, comments, ads
+  /// and notifications for development. They are kept in memory only and are
+  /// never published in feeds or sitemaps.
+  NewsRepository({
+    RssParser? parser,
+    DatabaseService? db,
+    bool seedDemoContent = true,
+    this.retention = const Duration(days: 30),
+    this.maxArticles = 20000,
+  })  : _parser = parser ?? RssParser(),
         _db = db {
-    _seedDefaultArticles();
-    _seedDefaultComments();
-    _seedDefaultAds();
-    _seedDefaultNotifications();
+    _loadPersistedArticles();
+    if (seedDemoContent) {
+      _seedDefaultArticles();
+      _seedDefaultComments();
+      _seedDefaultNotifications();
+    }
+    _loadAds(seedDemo: seedDemoContent);
+  }
+
+  /// Articles older than this are pruned unless a reader saved them.
+  final Duration retention;
+
+  /// Hard cap on stored articles (oldest unsaved articles go first).
+  final int maxArticles;
+
+  /// IDs of demo content, which must never reach crawlers or the database.
+  final Set<String> _demoIds = {};
+
+  bool isDemoArticle(Article a) => _demoIds.contains(a.id) || a.source.domain == demoDomain;
+
+  static const demoDomain = 'example.com';
+
+  int get articleCount => _articles.length;
+
+  void _loadPersistedArticles() {
+    final db = _db;
+    if (db == null) return;
+    for (final a in db.loadArticles()) {
+      _articles[a.id] = a;
+    }
+    _rebuildClustersFromArticles();
+  }
+
+  /// Restores Full Coverage clusters from the persisted `clusterId` of each
+  /// article (`cluster_<primaryArticleId>`).
+  void _rebuildClustersFromArticles() {
+    final groups = <String, List<Article>>{};
+    for (final a in _articles.values) {
+      final cid = a.clusterId;
+      if (cid != null && cid.startsWith('cluster_')) groups.putIfAbsent(cid, () => []).add(a);
+    }
+    groups.forEach((cid, members) {
+      if (members.length < 2) return;
+      final primaryId = cid.substring('cluster_'.length);
+      final primary = members.firstWhere((m) => m.id == primaryId, orElse: () => members.first);
+      final others = members.where((m) => m.id != primary.id).take(4).toList()
+        ..sort((a, b) => a.publishedAt.compareTo(b.publishedAt));
+      final latest = members.map((m) => m.publishedAt).reduce((a, b) => a.isAfter(b) ? a : b);
+      _clusters[cid] = StoryCluster(
+        id: cid,
+        topicHeadline: primary.title,
+        category: primary.category,
+        primaryArticle: primary,
+        alternativePerspectives: others,
+        timeline: _buildClusterTimeline(primary, others),
+        updatedAt: latest,
+      );
+    });
+  }
+
+  void _persist(Iterable<Article> articles) {
+    final db = _db;
+    if (db == null) return;
+    final real = articles.where((a) => !isDemoArticle(a)).toList();
+    if (real.isEmpty) return;
+    try {
+      db.upsertArticles(real);
+    } catch (e) {
+      stderr.writeln('[store] failed to persist ${real.length} articles: $e');
+    }
+  }
+
+  /// Removes articles past [retention] (or beyond [maxArticles]) that no
+  /// reader has saved. Returns how many were removed.
+  int pruneArticles({DateTime? now}) {
+    final cutoff = (now ?? DateTime.now()).subtract(retention);
+    final saved = _db?.getAllSavedArticleIds() ?? const <String>{};
+    bool keep(Article a) => saved.contains(a.id) || _demoIds.contains(a.id);
+
+    final remove = <String>{
+      for (final a in _articles.values)
+        if (a.publishedAt.isBefore(cutoff) && !keep(a)) a.id,
+    };
+    final remaining = _articles.length - remove.length;
+    if (remaining > maxArticles) {
+      final oldest = _articles.values.where((a) => !remove.contains(a.id) && !keep(a)).toList()
+        ..sort((a, b) => a.publishedAt.compareTo(b.publishedAt));
+      remove.addAll(oldest.take(remaining - maxArticles).map((a) => a.id));
+    }
+    if (remove.isEmpty) return 0;
+
+    remove.forEach(_articles.remove);
+    _clusters.removeWhere(
+      (_, c) => remove.contains(c.primaryArticle.id) ||
+          c.alternativePerspectives.every((p) => remove.contains(p.id)),
+    );
+    _db?.deleteArticles(remove);
+    return remove.length;
   }
 
   /// Start automatic background polling at specified interval (e.g. every 15 minutes)
@@ -86,36 +190,47 @@ class NewsRepository {
   Future<int> refreshAllFeeds() async {
     if (_isIngesting) return 0;
     _isIngesting = true;
-
-    var newCount = 0;
     try {
-      final seenTitles = <String>{
-        for (final a in _articles.values) _normalizeTitle(a.title),
-      };
-      final cutoff = DateTime.now().subtract(const Duration(days: 365));
-
-      final futures = FeedCatalog.feeds.map((feed) async {
-        try {
-          final items = await _parser.fetchFeed(feed);
-          for (final item in items) {
-            // Skip stale archive articles older than 1 year
-            if (item.publishedAt.isBefore(cutoff)) continue;
-            final normTitle = _normalizeTitle(item.title);
-            if (!_articles.containsKey(item.id) && seenTitles.add(normTitle)) {
-              _articles[item.id] = item;
-              newCount++;
-              _checkAndClusterArticle(item);
-            }
+      final results = await Future.wait(
+        FeedCatalog.feeds.map((feed) async {
+          try {
+            return await _parser.fetchFeed(feed);
+          } catch (e) {
+            stderr.writeln('[feeds] ${feed.id}: ingest failed: $e');
+            return const <Article>[];
           }
-        } catch (_) {}
-      });
-
-      await Future.wait(futures);
+        }),
+      );
+      final newCount = addArticles(results.expand((items) => items));
+      final pruned = pruneArticles();
+      if (newCount > 0 || pruned > 0) {
+        stdout.writeln('[feeds] ingested $newCount new articles, pruned $pruned, stored ${_articles.length}');
+      }
+      return newCount;
     } finally {
       _isIngesting = false;
     }
-    return newCount;
   }
+
+  /// Adds newly fetched articles: skips stale items (older than [retention])
+  /// and duplicates (same ID or headline), clusters related coverage, and
+  /// persists the result. Returns how many were added.
+  int addArticles(Iterable<Article> items) {
+    final seenTitles = <String>{for (final a in _articles.values) _normalizeTitle(a.title)};
+    final cutoff = DateTime.now().subtract(retention);
+    final touched = <String>{};
+    var added = 0;
+    for (final item in items) {
+      if (item.publishedAt.isBefore(cutoff)) continue;
+      if (_articles.containsKey(item.id) || !seenTitles.add(_normalizeTitle(item.title))) continue;
+      _articles[item.id] = item;
+      added++;
+      touched.addAll(_checkAndClusterArticle(item) ?? [item.id]);
+    }
+    _persist(touched.map((id) => _articles[id]).whereType<Article>());
+    return added;
+  }
+
 
   String _normalizeTitle(String title) {
     return title.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
@@ -481,9 +596,7 @@ class NewsRepository {
       result.add(tag);
     }
 
-    return result.isNotEmpty
-        ? result
-        : const ['#ClimateAccord2026', '#ArtificialIntelligence', '#QuantumComputing'];
+    return result;
   }
 
   List<StoryCluster> getClusters({int limit = 10}) {
@@ -509,7 +622,9 @@ class NewsRepository {
         : (_legacyIdAliases[articleId] ?? articleId);
     final art = _articles[resolvedId];
     if (art != null) {
-      _articles[resolvedId] = art.copyWith(viewCount: art.viewCount + 1);
+      final updated = art.copyWith(viewCount: art.viewCount + 1);
+      _articles[resolvedId] = updated;
+      _persist([updated]);
     }
   }
 
@@ -519,59 +634,43 @@ class NewsRepository {
         : (_legacyIdAliases[articleId] ?? articleId);
     final art = _articles[resolvedId];
     if (art != null) {
-      _articles[resolvedId] = art.copyWith(likeCount: art.likeCount + 1);
+      final updated = art.copyWith(likeCount: art.likeCount + 1);
+      _articles[resolvedId] = updated;
+      _persist([updated]);
     }
   }
 
-  final Set<String> _enrichmentAttempted = {};
+  /// Returns an article by ID or slug. Full text is never scraped from the
+  /// publisher's site: readers get the feed's excerpt plus a link to the
+  /// original story.
+  Future<Article?> getAndEnrichArticleById(String id) async =>
+      getArticleById(id) ?? getArticleBySlug(id);
 
-  Future<Article?> getAndEnrichArticleById(String id) async {
-    final article = getArticleById(id) ?? getArticleBySlug(id);
-    if (article == null) return null;
-
-    final currentText = (article.content ?? article.summary).trim();
-    if (currentText.length < 450 &&
-        article.originalUrl.startsWith('http') &&
-        !article.originalUrl.contains('readmore.news') &&
-        _enrichmentAttempted.add(article.id)) {
-      final enriched = await _parser.fetchReadableContent(article.originalUrl);
-      if (enriched != null && enriched.length > currentText.length + 120) {
-        final wordCount = enriched.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
-        final readTime = (wordCount / 180).ceil().clamp(1, 15);
-        final updated = article.copyWith(
-          content: enriched,
-          readTimeMinutes: readTime,
-        );
-        _articles[article.id] = updated;
-        return updated;
-      }
+  /// Resolves a public permalink segment `<slug>-<id>`.
+  Article? getArticleByPermalink(String slugAndId) {
+    for (final a in _articles.values) {
+      if (slugAndId == '${a.slug}-${a.id}' || slugAndId.endsWith('-${a.id}')) return a;
     }
-    return article;
+    return getArticleById(slugAndId);
   }
 
   // ==========================================
   // COMMENTS MANAGEMENT
   // ==========================================
 
-  List<ArticleComment> getComments(String articleId) {
+  /// Comments for an article. `isLiked` reflects [viewerId]'s own like.
+  List<ArticleComment> getComments(String articleId, {String? viewerId}) {
     final resolvedId = _legacyIdAliases[articleId] ?? articleId;
-    if (_db != null) {
-      final dbList = _db.getComments(resolvedId);
-      if (dbList.isNotEmpty) {
-        _comments[resolvedId] = dbList;
-        return List<ArticleComment>.from(dbList);
-      }
-      if (resolvedId == 'seed-top-1' || resolvedId == 'default') {
-        final fallback = _db.getComments('default');
-        if (fallback.isNotEmpty) return List<ArticleComment>.from(fallback);
-      }
+    var list = _comments[resolvedId];
+    if (list == null && _db != null) {
+      final fromDb = _db.getComments(resolvedId);
+      if (fromDb.isNotEmpty) list = _comments[resolvedId] = fromDb;
     }
-    final direct = _comments[resolvedId];
-    if (direct != null) return List<ArticleComment>.from(direct);
-    if (resolvedId == 'seed-top-1' || resolvedId == 'default') {
-      return List<ArticleComment>.from(_comments['default'] ?? const []);
-    }
-    return const [];
+    final source = list ?? const <ArticleComment>[];
+    final liked = (viewerId != null && _db != null)
+        ? _db.getLikedCommentIds(viewerId, source.map((c) => c.id))
+        : const <String>{};
+    return [for (final c in source) c.copyWith(isLiked: liked.contains(c.id))];
   }
 
   ArticleComment addComment(
@@ -579,11 +678,12 @@ class NewsRepository {
     required String author,
     required String avatarUrl,
     required String text,
+    String? userId,
   }) {
     final resolvedId = _legacyIdAliases[articleId] ?? articleId;
-    final list = _comments.putIfAbsent(resolvedId, () => []);
+    final list = _comments.putIfAbsent(resolvedId, () => _db?.getComments(resolvedId) ?? []);
     final comment = ArticleComment(
-      id: 'cmt_${DateTime.now().microsecondsSinceEpoch}',
+      id: uniqueId('cmt'),
       articleId: resolvedId,
       author: author,
       avatarUrl: avatarUrl,
@@ -594,24 +694,34 @@ class NewsRepository {
       isLiked: false,
     );
     list.insert(0, comment);
-    _db?.insertComment(comment);
+    _db?.insertComment(comment, userId: userId);
     return comment;
   }
 
-  bool toggleCommentLike(String commentId) {
+  /// Toggles [userId]'s like on a comment. Returns null if it does not exist.
+  ({bool isLiked, int likes})? toggleCommentLike(String commentId, {required String userId}) {
+    ArticleComment? target;
     for (final list in _comments.values) {
-      for (var i = 0; i < list.length; i++) {
-        if (list[i].id == commentId) {
-          final c = list[i];
-          c.isLiked = !c.isLiked;
-          c.likes += c.isLiked ? 1 : -1;
-          _db?.updateCommentLikes(commentId, c.likes);
-          return c.isLiked;
-        }
+      for (final c in list) {
+        if (c.id == commentId) target = c;
       }
     }
-    return false;
+    if (target == null) return null;
+
+    final bool nowLiked;
+    if (_db != null) {
+      nowLiked = _db.toggleCommentLike(commentId, userId);
+    } else {
+      final likedBy = _memoryLikes.putIfAbsent(commentId, () => <String>{});
+      nowLiked = !likedBy.remove(userId);
+      if (nowLiked) likedBy.add(userId);
+    }
+    target.likes = (target.likes + (nowLiked ? 1 : -1)).clamp(0, 1 << 30);
+    _db?.updateCommentLikes(commentId, target.likes);
+    return (isLiked: nowLiked, likes: target.likes);
   }
+
+  final Map<String, Set<String>> _memoryLikes = {};
 
   // ==========================================
   // SPONSORED ADS MANAGEMENT
@@ -652,6 +762,15 @@ class NewsRepository {
     }
   }
 
+  SponsoredAd? setAdActive(String adId, {required bool isActive}) {
+    final ad = _ads[adId];
+    if (ad == null) return null;
+    final updated = ad.copyWith(isActive: isActive);
+    _ads[adId] = updated;
+    _db?.upsertAd(updated);
+    return updated;
+  }
+
   void recordAdImpression(String adId) {
     final ad = _ads[adId];
     if (ad != null) {
@@ -688,11 +807,16 @@ class NewsRepository {
         lower.contains('coupon');
   }
 
-  void _checkAndClusterArticle(Article newArticle) {
-    if (_isShoppingOrDealTitle(newArticle.title)) return;
+  /// Attaches [newArticle] to a Full Coverage cluster when another outlet
+  /// covered the same story within three days. Returns the IDs of articles
+  /// whose `clusterId` changed (so they can be persisted), or null.
+  List<String>? _checkAndClusterArticle(Article newArticle) {
+    if (_isShoppingOrDealTitle(newArticle.title)) return null;
+    const window = Duration(days: 3);
 
     for (final existing in _articles.values) {
       if (existing.id == newArticle.id) continue;
+      if (existing.publishedAt.difference(newArticle.publishedAt).abs() > window) continue;
       if (existing.source.id == newArticle.source.id) continue;
       if (_isShoppingOrDealTitle(existing.title)) continue;
       if (existing.category != newArticle.category &&
@@ -743,9 +867,10 @@ class NewsRepository {
 
         _articles[existing.id] = existing.copyWith(clusterId: clusterId);
         _articles[newArticle.id] = newArticle.copyWith(clusterId: clusterId);
-        break;
+        return [existing.id, newArticle.id];
       }
     }
+    return null;
   }
 
   List<TimelineEvent> _buildClusterTimeline(Article primary, List<Article> perspectives) {
@@ -791,15 +916,25 @@ class NewsRepository {
   // ==========================================
 
   void _seedDefaultArticles() {
+    // Fictional outlets for development demos. They must never be confused
+    // with real publishers, so they use the reserved example.com domain.
+    NewsSource demo(String id, String name) => NewsSource(
+          id: 'demo-$id',
+          name: name,
+          slug: 'demo-$id',
+          domain: demoDomain,
+          iconUrl: 'https://ui-avatars.com/api/?background=111111&color=ffffff&name=${Uri.encodeComponent(name)}',
+          isVerified: false,
+        );
     final sampleSources = {
-      'bbc': const NewsSource(id: 'bbc', name: 'BBC News', slug: 'bbc', domain: 'bbc.com', iconUrl: 'https://www.google.com/s2/favicons?domain=bbc.com&sz=128'),
-      'reuters': const NewsSource(id: 'reuters', name: 'Reuters', slug: 'reuters', domain: 'reuters.com', iconUrl: 'https://www.google.com/s2/favicons?domain=reuters.com&sz=128'),
-      'techcrunch': const NewsSource(id: 'techcrunch', name: 'TechCrunch', slug: 'techcrunch', domain: 'techcrunch.com', iconUrl: 'https://www.google.com/s2/favicons?domain=techcrunch.com&sz=128'),
-      'espn': const NewsSource(id: 'espn', name: 'ESPN', slug: 'espn', domain: 'espn.com', iconUrl: 'https://www.google.com/s2/favicons?domain=espn.com&sz=128'),
-      'variety': const NewsSource(id: 'variety', name: 'Variety', slug: 'variety', domain: 'variety.com', iconUrl: 'https://www.google.com/s2/favicons?domain=variety.com&sz=128'),
-      'bloomberg': const NewsSource(id: 'bloomberg', name: 'Bloomberg', slug: 'bloomberg', domain: 'bloomberg.com', iconUrl: 'https://www.google.com/s2/favicons?domain=bloomberg.com&sz=128'),
-      'nature': const NewsSource(id: 'nature', name: 'Nature Journal', slug: 'nature', domain: 'nature.com', iconUrl: 'https://www.google.com/s2/favicons?domain=nature.com&sz=128'),
-      'vogue': const NewsSource(id: 'vogue', name: 'Vogue', slug: 'vogue', domain: 'vogue.com', iconUrl: 'https://www.google.com/s2/favicons?domain=vogue.com&sz=128'),
+      'bbc': demo('bbc', 'World Desk (Demo)'),
+      'reuters': demo('reuters', 'Newswire (Demo)'),
+      'techcrunch': demo('techcrunch', 'Tech Desk (Demo)'),
+      'espn': demo('espn', 'Sports Desk (Demo)'),
+      'variety': demo('variety', 'Arts Desk (Demo)'),
+      'bloomberg': demo('bloomberg', 'Markets Desk (Demo)'),
+      'nature': demo('nature', 'Science Desk (Demo)'),
+      'vogue': demo('vogue', 'Living Desk (Demo)'),
     };
 
     final now = DateTime.now();
@@ -811,7 +946,7 @@ class NewsRepository {
         slug: 'global-climate-summit-concludes-with-historic-accord',
         summary: 'Delegates from 195 nations have agreed to ambitious clean energy transition targets in a landmark treaty mandating a 300% expansion in cross-border transmission lines by 2035.',
         content: 'Delegates from 195 nations have ratified an unprecedented binding treaty mandating a 300% expansion in cross-border clean energy transmission lines by 2035.\n\nThe agreement establishes a coordinated regulatory framework across continents, providing \$500 billion in annual public-private guarantees to rapidly deploy high-voltage direct current (HVDC) transmission corridors connecting continental solar, wind, and battery storage hubs.\n\nLeading economic institutes project this accord will generate over 12 million clean-technology jobs while synchronizing international power grids and slashing industrial carbon intensity.',
-        originalUrl: 'https://www.reuters.com/environment/summit-agreement-2026',
+        originalUrl: 'https://example.com/demo/environment/summit-agreement-2026',
         imageUrl: 'https://images.unsplash.com/photo-1473341304170-971dccb5ac1e?auto=format&fit=crop&w=800&q=80',
         source: sampleSources['reuters']!,
         category: 'top',
@@ -830,7 +965,7 @@ class NewsRepository {
         slug: 'autonomous-ai-agents-revolutionize-software-engineering',
         summary: 'Next-generation reasoning models now orchestrate end-to-end full stack development pipelines autonomously.',
         content: 'Software development is experiencing its most significant architectural shift in four decades.\n\nEnterprise research labs have unveiled recursive multi-agent swarms capable of inspecting legacy codebases, refactoring monolithic architectures into verified microservices, and executing automated zero-trust security audits.\n\nEngineering teams report up to four-fold faster release cycles while human reviewers focus on system boundaries, reliability, and product design.',
-        originalUrl: 'https://techcrunch.com/2026/11/ai-agents-revolution/',
+        originalUrl: 'https://example.com/demo/2026/11/ai-agents-revolution/',
         imageUrl: 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=800&q=80',
         source: sampleSources['techcrunch']!,
         category: 'tech',
@@ -846,7 +981,7 @@ class NewsRepository {
         slug: 'global-central-banks-announce-coordinated-real-time-digital-settlement',
         summary: 'A new multi-lateral atomic settlement network promises instant cross-border liquidity without intermediate clearing fees.',
         content: 'Central banking authorities across major financial centers unveiled a unified real-time cross-border settlement corridor today.\n\nThe multi-lateral network compresses multi-day correspondent banking transfers into sub-second atomic settlements, eliminating trapped liquidity and reducing foreign exchange friction for institutional treasuries.',
-        originalUrl: 'https://www.bloomberg.com/markets/settlement-corridors-2026',
+        originalUrl: 'https://example.com/demo/markets/settlement-corridors-2026',
         imageUrl: 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=800&q=80',
         source: sampleSources['bloomberg']!,
         category: 'business',
@@ -862,7 +997,7 @@ class NewsRepository {
         slug: 'breakthrough-quantum-annealing-processor-materials-simulation',
         summary: 'Physicists simulate complex room-temperature superconducting crystal lattices for the first time with high precision.',
         content: 'Physicists operating next-generation fault-tolerant quantum processors have demonstrated high-precision simulations of superconducting crystal lattices.\n\nBy combining active syndrome decoding with cryogenically stabilized qubit arrays, researchers modeled molecular catalyst interactions that previously exceeded classical supercomputer memory limits.',
-        originalUrl: 'https://www.nature.com/articles/quantum-materials-2026',
+        originalUrl: 'https://example.com/demo/articles/quantum-materials-2026',
         imageUrl: 'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?auto=format&fit=crop&w=800&q=80',
         source: sampleSources['nature']!,
         category: 'science',
@@ -878,7 +1013,7 @@ class NewsRepository {
         slug: 'champions-league-thriller-dramatic-94th-minute-stunner',
         summary: 'A breathtaking counter-attack in stoppage time delivered one of the greatest comebacks in modern football history.',
         content: 'In an unforgettable European football night, a 94th-minute stoppage-time volley sealed an extraordinary second-half turnaround and booked a coveted berth in the semi-final draw.\n\nTrailing by two goals on aggregate with five minutes left, the visiting squad pressed high and capitalized on a sweeping counter-attack that sent traveling supporters into raptures.',
-        originalUrl: 'https://www.espn.com/soccer/story/_/id/champions-league-thriller',
+        originalUrl: 'https://example.com/demo/soccer/story/_/id/champions-league-thriller',
         imageUrl: 'https://images.unsplash.com/photo-1508098682722-e99c43a406b2?auto=format&fit=crop&w=800&q=80',
         source: sampleSources['espn']!,
         category: 'sports',
@@ -894,7 +1029,7 @@ class NewsRepository {
         slug: 'blockbuster-sci-fi-epic-breaks-global-box-office',
         summary: 'Director hailed for pioneering holographic visual effects that mesmerized cinema audiences worldwide.',
         content: 'Audiences flocked to premier large-format cinemas across North America, Europe, and Asia this weekend, propelling the visionary sci-fi odyssey past \$400 million globally.\n\nCritics praised the production’s blend of tactile practical miniatures, sweeping orchestral scoring, and spatial audio engineering.',
-        originalUrl: 'https://variety.com/film/box-office-record-2026',
+        originalUrl: 'https://example.com/demo/film/box-office-record-2026',
         imageUrl: 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=800&q=80',
         source: sampleSources['variety']!,
         category: 'entertainment',
@@ -910,7 +1045,7 @@ class NewsRepository {
         slug: 'metropolitan-transit-authority-completes-high-speed-rail',
         summary: 'The infrastructure project cuts commuter transit times across the New York metropolitan corridor by forty percent.',
         content: 'New York city planners and regional transit authorities celebrated the ribbon-cutting of the cross-town high-speed express interconnect today.\n\nFeaturing zero-emission rolling stock and universal contactless fare gates, the corridor is projected to cut peak commuter travel times by forty percent across Manhattan and outer-borough hubs.',
-        originalUrl: 'https://www.bbc.com/news/local-transit-2026',
+        originalUrl: 'https://example.com/demo/news/local-transit-2026',
         imageUrl: 'https://images.unsplash.com/photo-1517649763962-0c623266ddc0?auto=format&fit=crop&w=800&q=80',
         source: sampleSources['bbc']!,
         category: 'local',
@@ -928,7 +1063,7 @@ class NewsRepository {
         slug: 'thames-clean-energy-hydro-turbine-tower-bridge',
         summary: 'Sub-surface tidal power generators begin feeding clean electrical power directly into the London Underground network.',
         content: 'In a fusion of centuries-old maritime engineering and zero-emission technology, underwater tidal turbines anchored in the Thames now supply steady baseload electricity for London’s Underground stations.\n\nTransport for London engineers confirmed the array already powers three central interchange hubs during peak morning demand.',
-        originalUrl: 'https://www.bbc.com/news/uk-england-london-thames-hydro',
+        originalUrl: 'https://example.com/demo/news/uk-england-london-thames-hydro',
         imageUrl: 'https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?auto=format&fit=crop&w=800&q=80',
         source: sampleSources['bbc']!,
         category: 'local',
@@ -946,7 +1081,7 @@ class NewsRepository {
         slug: 'tokyo-vertical-forest-district-shibuya',
         summary: 'Biophilic towers incorporate over 250,000 indigenous trees, cooling local Shibuya street temperatures by 4 degrees.',
         content: 'Shibuya’s newest skyline district blends hyper-dense urban architecture with lush mountainous biodiversity.\n\nAutomated misting arrays, rainwater retention terraces, and elevated pedestrian sky-bridges create a climate-resilient model for Tokyo neighborhoods.',
-        originalUrl: 'https://www.reuters.com/world/asia-pacific/tokyo-shibuya-vertical-forest',
+        originalUrl: 'https://example.com/demo/world/asia-pacific/tokyo-shibuya-vertical-forest',
         imageUrl: 'https://images.unsplash.com/photo-1503899036084-c55cdd92da26?auto=format&fit=crop&w=800&q=80',
         source: sampleSources['reuters']!,
         category: 'local',
@@ -964,7 +1099,7 @@ class NewsRepository {
         slug: 'lagos-undersea-fiber-landing-hub-launched',
         summary: 'New high-capacity subsea terminal in Lekki multiplies regional cloud bandwidth tenfold, accelerating Lagos fintech innovation.',
         content: 'Founders, cloud architects, and state officials gathered at the Lekki Free Trade Zone in Lagos for the commissioning of the next-generation trans-Atlantic subsea fiber landing hub.\n\nThe facility lowers latency across West African enterprise networks and expands local data center capacity for Lagos’s rapidly growing fintech and engineering ecosystem.',
-        originalUrl: 'https://techcrunch.com/2026/11/lagos-undersea-fiber-hub/',
+        originalUrl: 'https://example.com/demo/2026/11/lagos-undersea-fiber-hub/',
         imageUrl: 'https://images.unsplash.com/photo-1542296332-2e4473faf563?auto=format&fit=crop&w=800&q=80',
         source: sampleSources['techcrunch']!,
         category: 'local',
@@ -982,7 +1117,7 @@ class NewsRepository {
         slug: 'paris-seine-swimming-latin-quarter',
         summary: 'Following historic ecological restoration, Paris opens four permanent riverside swimming basins for public recreation.',
         content: 'Parisians celebrated today as newly monitored stretches of the Seine along the Latin Quarter opened with floating sun decks, botanical water-filtration gardens, and riverside cultural pavilions.',
-        originalUrl: 'https://www.vogue.com/article/paris-seine-waterways',
+        originalUrl: 'https://example.com/demo/article/paris-seine-waterways',
         imageUrl: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=800&q=80',
         source: sampleSources['vogue']!,
         category: 'local',
@@ -1000,7 +1135,7 @@ class NewsRepository {
         slug: 'sf-waterfront-greenway-presidio-mission-bay',
         summary: 'Continuous San Francisco waterfront promenade features protected bicycle corridors, public art, and restored wetlands.',
         content: 'The completion of the Embarcadero green corridor unites the northern and southern edges of San Francisco into a continuous 10-mile coastal park with protected cycling lanes and restored bayfront marshland.',
-        originalUrl: 'https://www.reuters.com/world/us/san-francisco-waterfront-greenway',
+        originalUrl: 'https://example.com/demo/world/us/san-francisco-waterfront-greenway',
         imageUrl: 'https://images.unsplash.com/photo-1501594907352-04cda38ebc29?auto=format&fit=crop&w=800&q=80',
         source: sampleSources['reuters']!,
         category: 'local',
@@ -1018,7 +1153,7 @@ class NewsRepository {
         slug: 'commercial-fault-tolerant-quantum-processor',
         summary: 'Physicists demonstrate 10,000 logical qubits operating under active syndrome decoding, solving complex molecular simulation challenges in seconds.',
         content: 'The long-standing holy grail of quantum physics—fault-tolerant active error correction—has officially crossed into commercial viability.\n\nThe breakthrough paves the way for catalyst discovery and next-generation battery chemistries previously impossible to model on classical supercomputers.',
-        originalUrl: 'https://www.nature.com/articles/fault-tolerant-quantum-milestone',
+        originalUrl: 'https://example.com/demo/articles/fault-tolerant-quantum-milestone',
         imageUrl: 'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?auto=format&fit=crop&w=800&q=80',
         source: sampleSources['nature']!,
         category: 'tech',
@@ -1034,7 +1169,7 @@ class NewsRepository {
         slug: 'fermentation-renaissance-reimagining-fine-dining',
         summary: 'Master chefs worldwide are embracing centuries-old koji, garum, and wild lacto-fermentation to unlock unprecedented umami depths.',
         content: 'In Michelin-starred kitchens from Tokyo to Copenhagen and San Francisco, the newest revolution isn’t molecular foam—it is centuries-old microbial craft.\n\nChefs are building custom fermentation chambers yielding intensely complex, savory culinary experiences.',
-        originalUrl: 'https://www.vogue.com/article/fermentation-trends-2026',
+        originalUrl: 'https://example.com/demo/article/fermentation-trends-2026',
         imageUrl: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80',
         source: sampleSources['vogue']!,
         category: 'food',
@@ -1050,7 +1185,7 @@ class NewsRepository {
         slug: 'architectural-biophilia-circadian-light',
         summary: 'New clinical studies demonstrate a 40% reduction in chronic stress markers for residents living in homes with dynamic spectral sunlighting.',
         content: 'Modern urban design is experiencing an overdue transformation toward biophilic living.\n\nBy integrating living green walls, natural cross-ventilation corridors, and full-spectrum circadian glass, homes are evolving into restorative sanctuaries.',
-        originalUrl: 'https://www.vogue.com/lifestyle/biophilic-home-design-2026',
+        originalUrl: 'https://example.com/demo/lifestyle/biophilic-home-design-2026',
         imageUrl: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=800&q=80',
         source: sampleSources['vogue']!,
         category: 'lifestyle',
@@ -1066,7 +1201,7 @@ class NewsRepository {
         slug: 'city-chorus-unites-commuters-subway-harmony',
         summary: 'A 20-second acoustic performance during evening rush hour has captured over 85 million views across social platforms.',
         content: 'A spontaneous acapella arrangement echoing through a bustling train concourse brought thousands of hurried commuters to an enchanted standstill, reminding the internet of the shared joy in unexpected communal art.',
-        originalUrl: 'https://www.bbc.com/news/viral-subway-harmony',
+        originalUrl: 'https://example.com/demo/news/viral-subway-harmony',
         imageUrl: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=800&q=80',
         source: sampleSources['bbc']!,
         category: 'gists',
@@ -1080,6 +1215,7 @@ class NewsRepository {
 
     for (final s in seeds) {
       _articles[s.id] = s;
+      _demoIds.add(s.id);
     }
 
     // Seed default story cluster
@@ -1094,7 +1230,7 @@ class NewsRepository {
           title: 'European Union Pledges €150 Billion for Clean Energy Interconnects with MENA Region',
           slug: 'eu-pledges-150-billion-clean-energy-interconnects',
           summary: 'The investment will fund high-voltage direct-current submarine cables connecting solar arrays in North Africa to European grids.',
-          originalUrl: 'https://www.bbc.com/news/world-europe-energy-plan',
+          originalUrl: 'https://example.com/demo/news/world-europe-energy-plan',
           source: sampleSources['bbc']!,
           category: 'top',
           publishedAt: now.subtract(const Duration(minutes: 40)),
@@ -1105,7 +1241,7 @@ class NewsRepository {
           title: 'Energy Commodities React: Solar Grid Expansion Mandate Strains Copper Supply Chains',
           slug: 'energy-commodities-react-solar-grid-expansion-mandate',
           summary: 'Global copper futures jump 4.2% following the announcement of international transmission grid targets.',
-          originalUrl: 'https://www.bloomberg.com/markets/commodities/copper-surge',
+          originalUrl: 'https://example.com/demo/markets/commodities/copper-surge',
           source: sampleSources['bloomberg']!,
           category: 'business',
           publishedAt: now.subtract(const Duration(minutes: 55)),
@@ -1116,7 +1252,7 @@ class NewsRepository {
           title: 'African Union Commission Welcomes Energy Deal: Calls for Just Transition Financing',
           slug: 'african-union-commission-welcomes-energy-deal',
           summary: 'Ministers emphasize the need for technology transfers and local manufacturing hubs alongside grid expansion.',
-          originalUrl: 'https://www.reuters.com/world/africa/au-energy-statement',
+          originalUrl: 'https://example.com/demo/world/africa/au-energy-statement',
           source: sampleSources['reuters']!,
           category: 'international',
           publishedAt: now.subtract(const Duration(hours: 1, minutes: 20)),
@@ -1128,19 +1264,19 @@ class NewsRepository {
           time: '07:30 EST',
           title: 'Draft Declaration Finalized',
           summary: 'Working groups reach agreement on transmission grid targets.',
-          sourceName: 'Reuters',
+          sourceName: 'Newswire (Demo)',
         ),
         TimelineEvent(
           time: '09:15 EST',
           title: 'Formal Plenary Ratification',
           summary: '195 nation delegates formally sign the binding energy accord.',
-          sourceName: 'BBC News',
+          sourceName: 'World Desk (Demo)',
         ),
         TimelineEvent(
           time: '11:00 EST',
           title: 'Market Reaction & Commitments',
           summary: 'Financial institutions pledge \$450B in matching transition credit.',
-          sourceName: 'Bloomberg',
+          sourceName: 'Markets Desk (Demo)',
         ),
       ],
       updatedAt: now,
@@ -1149,6 +1285,7 @@ class NewsRepository {
     // Also ensure cluster alternative articles are resolvable by ID if clicked
     for (final alt in _clusters['cluster_climate_2026']!.alternativePerspectives) {
       _articles[alt.id] = alt;
+      _demoIds.add(alt.id);
     }
   }
 
@@ -1217,68 +1354,73 @@ class NewsRepository {
     }
   }
 
-  void _seedDefaultAds() {
+  void _loadAds({required bool seedDemo}) {
     if (_db != null) {
-      final existing = _db.getAds();
-      if (existing.isNotEmpty) {
-        for (final ad in existing) {
-          _ads[ad.id] = ad;
-        }
-        return;
+      for (final ad in _db.getAds()) {
+        // Demo campaigns stored by older builds are dropped in production.
+        if (_legacyDemoAdIds.contains(ad.id)) continue;
+        if (!seedDemo && ad.id.startsWith('ad-demo-')) continue;
+        _ads[ad.id] = ad;
       }
     }
+    if (seedDemo && !_ads.keys.any((id) => id.startsWith('ad-demo-'))) _seedDemoAds();
+  }
 
+  /// Sample campaigns from older builds that used real brands.
+  static const _legacyDemoAdIds = {'ad-google-1', 'ad-native-1', 'ad-sidebar-1'};
+
+  void _seedDemoAds() {
     final now = DateTime.now();
     final sampleAds = [
       SponsoredAd(
-        id: 'ad-google-1',
-        title: 'Google Cloud Vertex AI — Enterprise Foundation Models at Scale',
+        id: 'ad-demo-1',
+        title: 'Sample Cloud Platform — Enterprise Models at Scale (Demo Ad)',
         description: 'Deploy fine-tuned enterprise models on global infrastructure with zero maintenance overhead.',
-        sponsorName: 'Google Cloud',
-        sponsorLogoUrl: 'https://www.google.com/favicon.ico',
+        sponsorName: 'Sample Cloud Co. (Demo)',
+        sponsorLogoUrl: null,
         imageUrl: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=1200&h=400&fit=crop',
-        targetUrl: 'https://cloud.google.com/vertex-ai',
+        targetUrl: 'https://example.com/demo-ad',
         callToAction: 'START FREE TRIAL',
         placement: AdPlacement.leaderboardBanner,
         format: AdFormat.googleAdSense,
         targetCategory: 'all',
         dailyBudget: 150.0,
-        impressions: 4820,
-        clicks: 342,
+        impressions: 0,
+        clicks: 0,
         createdAt: now.subtract(const Duration(days: 2)),
       ),
       SponsoredAd(
-        id: 'ad-native-1',
+        id: 'ad-demo-2',
         title: 'The Modern Ledger: Automating Cross-Border Enterprise Reconciliation',
         description: 'Discover how institutional finance leaders cut treasury overhead by seventy percent with automated settlement.',
-        sponsorName: 'Stripe Treasury',
-        sponsorLogoUrl: 'https://stripe.com/favicon.ico',
+        sponsorName: 'Sample Ledger Co. (Demo)',
+        sponsorLogoUrl: null,
         imageUrl: 'https://images.unsplash.com/photo-1559526324-4b87b5e36e44?w=800&h=400&fit=crop',
-        targetUrl: 'https://stripe.com/treasury',
+        targetUrl: 'https://example.com/demo-ad',
         callToAction: 'READ SPECIAL REPORT',
         placement: AdPlacement.inFeedNative,
         format: AdFormat.sponsoredStory,
         targetCategory: 'business',
         dailyBudget: 100.0,
-        impressions: 2940,
-        clicks: 215,
+        impressions: 0,
+        clicks: 0,
         createdAt: now.subtract(const Duration(days: 1)),
       ),
       SponsoredAd(
-        id: 'ad-sidebar-1',
+        id: 'ad-demo-3',
         title: 'Terminal Pro: Institutional Market Intelligence & News Telemetry',
         description: 'Sub-second real-time quotes, global trade alerts, and breaking news terminal access.',
-        sponsorName: 'Alpha Intelligence',
-        sponsorLogoUrl: 'https://www.google.com/favicon.ico',
+        sponsorName: 'Sample Terminal Co. (Demo)',
+        sponsorLogoUrl: null,
         imageUrl: 'https://images.unsplash.com/photo-1642543492481-44e81e3914a7?w=600&h=400&fit=crop',
-        targetUrl: 'https://example.com/terminal-pro',
+        targetUrl: 'https://example.com/demo-ad',
         callToAction: 'REQUEST ACCESS',
         placement: AdPlacement.sidebarRectangle,
         format: AdFormat.sponsoredStory,
         targetCategory: 'all',
         dailyBudget: 80.0,
-        impressions: 3120,
-        clicks: 198,
+        impressions: 0,
+        clicks: 0,
         createdAt: now.subtract(const Duration(hours: 12)),
       ),
     ];

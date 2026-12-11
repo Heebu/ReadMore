@@ -88,14 +88,49 @@ class DatabaseService {
         user_id TEXT NOT NULL,
         expires_at TEXT NOT NULL
       );
+
+      -- One active reset per user; the code is stored hashed and guesses are counted.
+      CREATE TABLE IF NOT EXISTS password_resets (
+        user_id TEXT PRIMARY KEY,
+        code_hash TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0
+      );
+
+      -- Ingested articles survive restarts.
+      CREATE TABLE IF NOT EXISTS articles (
+        id TEXT PRIMARY KEY,
+        payload_json TEXT NOT NULL,
+        published_at TEXT NOT NULL,
+        ingested_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_articles_published ON articles(published_at);
+
+      -- Comment likes are per reader, not a single shared flag.
+      CREATE TABLE IF NOT EXISTS comment_likes (
+        comment_id TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        PRIMARY KEY (comment_id, user_id)
+      );
     ''');
+
+    _addColumnIfMissing('users', 'token_version', 'INTEGER NOT NULL DEFAULT 0');
+    _addColumnIfMissing('article_comments', 'user_id', 'TEXT');
+    // Plain-text reset codes from older builds are no longer valid.
+    db.execute('DELETE FROM password_reset_tokens');
+  }
+
+  void _addColumnIfMissing(String table, String column, String definition) {
+    final cols = db.select('PRAGMA table_info($table)');
+    if (cols.any((c) => c['name'] == column)) return;
+    db.execute('ALTER TABLE $table ADD COLUMN $column $definition');
   }
 
   // =========================================================================
   // USERS & AUTH PERSISTENCE
   // =========================================================================
 
-  ({User user, String? passwordHash, String? lastActiveDate})? getUserRecordByEmail(String email) {
+  ({User user, String? passwordHash, String? lastActiveDate, int tokenVersion})? getUserRecordByEmail(String email) {
     final rows = db.select(
       'SELECT * FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1',
       [email.trim()],
@@ -104,7 +139,7 @@ class DatabaseService {
     return _rowToUserRecord(rows.first);
   }
 
-  ({User user, String? passwordHash, String? lastActiveDate})? getUserRecordById(String userId) {
+  ({User user, String? passwordHash, String? lastActiveDate, int tokenVersion})? getUserRecordById(String userId) {
     final rows = db.select('SELECT * FROM users WHERE id = ? LIMIT 1', [userId]);
     if (rows.isEmpty) return null;
     return _rowToUserRecord(rows.first);
@@ -153,32 +188,58 @@ class DatabaseService {
     );
   }
 
+  /// Sets a new password hash and invalidates every token issued before it.
   void updatePasswordHash(String userId, String passwordHash) {
+    db.execute(
+      'UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?',
+      [passwordHash, userId],
+    );
+  }
+
+  /// Rehashes a password in place (e.g. legacy hash upgrade) without signing
+  /// the user out.
+  void rehashPassword(String userId, String passwordHash) {
     db.execute('UPDATE users SET password_hash = ? WHERE id = ?', [passwordHash, userId]);
   }
 
-  void saveResetToken(String token, String userId, DateTime expiresAt) {
+  /// Stores the (hashed) reset code for [userId], replacing any earlier one.
+  void saveResetCode(String userId, String codeHash, DateTime expiresAt) {
     db.execute(
-      'INSERT OR REPLACE INTO password_reset_tokens (token, user_id, expires_at) VALUES (?, ?, ?)',
-      [token, userId, expiresAt.toIso8601String()],
+      '''
+      INSERT INTO password_resets (user_id, code_hash, expires_at, attempts)
+      VALUES (?, ?, ?, 0)
+      ON CONFLICT(user_id) DO UPDATE SET
+        code_hash = excluded.code_hash,
+        expires_at = excluded.expires_at,
+        attempts = 0
+      ''',
+      [userId, codeHash, expiresAt.toUtc().toIso8601String()],
     );
   }
 
-  ({String userId, DateTime expiresAt})? consumeResetToken(String token) {
+  ({String codeHash, DateTime expiresAt, int attempts})? getResetCode(String userId) {
     final rows = db.select(
-      'SELECT user_id, expires_at FROM password_reset_tokens WHERE token = ? LIMIT 1',
-      [token],
+      'SELECT code_hash, expires_at, attempts FROM password_resets WHERE user_id = ? LIMIT 1',
+      [userId],
     );
     if (rows.isEmpty) return null;
-    final row = rows.first;
-    db.execute('DELETE FROM password_reset_tokens WHERE token = ?', [token]);
+    final r = rows.first;
     return (
-      userId: row['user_id'] as String,
-      expiresAt: DateTime.parse(row['expires_at'] as String),
+      codeHash: r['code_hash'] as String,
+      expiresAt: DateTime.parse(r['expires_at'] as String),
+      attempts: r['attempts'] as int? ?? 0,
     );
   }
 
-  ({User user, String? passwordHash, String? lastActiveDate}) _rowToUserRecord(Row row) {
+  void incrementResetAttempts(String userId) {
+    db.execute('UPDATE password_resets SET attempts = attempts + 1 WHERE user_id = ?', [userId]);
+  }
+
+  void deleteResetCode(String userId) {
+    db.execute('DELETE FROM password_resets WHERE user_id = ?', [userId]);
+  }
+
+  ({User user, String? passwordHash, String? lastActiveDate, int tokenVersion}) _rowToUserRecord(Row row) {
     final prefsMap = jsonDecode(row['preferences_json'] as String) as Map<String, dynamic>;
     final user = User(
       id: row['id'] as String,
@@ -197,6 +258,7 @@ class DatabaseService {
       user: user,
       passwordHash: row['password_hash'] as String?,
       lastActiveDate: row['last_active_date'] as String?,
+      tokenVersion: row['token_version'] as int? ?? 0,
     );
   }
 
@@ -293,11 +355,11 @@ class DatabaseService {
   // COMMENTS & ADS PERSISTENCE
   // =========================================================================
 
-  void insertComment(ArticleComment comment) {
+  void insertComment(ArticleComment comment, {String? userId}) {
     db.execute(
       '''
-      INSERT OR REPLACE INTO article_comments (id, article_id, author, avatar_url, text, time_ago, created_at, likes)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT OR REPLACE INTO article_comments (id, article_id, author, avatar_url, text, time_ago, created_at, likes, user_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       ''',
       [
         comment.id,
@@ -308,6 +370,7 @@ class DatabaseService {
         comment.timeAgo,
         comment.createdAt.toIso8601String(),
         comment.likes,
+        userId,
       ],
     );
   }
@@ -335,6 +398,103 @@ class DatabaseService {
 
   void updateCommentLikes(String commentId, int likes) {
     db.execute('UPDATE article_comments SET likes = ? WHERE id = ?', [likes, commentId]);
+  }
+
+  /// Toggles [userId]'s like on [commentId]; returns whether it is now liked.
+  bool toggleCommentLike(String commentId, String userId) {
+    db.execute(
+      'DELETE FROM comment_likes WHERE comment_id = ? AND user_id = ?',
+      [commentId, userId],
+    );
+    if (db.updatedRows > 0) return false;
+    db.execute(
+      'INSERT INTO comment_likes (comment_id, user_id) VALUES (?, ?)',
+      [commentId, userId],
+    );
+    return true;
+  }
+
+  Set<String> getLikedCommentIds(String userId, Iterable<String> commentIds) {
+    final ids = commentIds.toList();
+    if (ids.isEmpty) return {};
+    final placeholders = List.filled(ids.length, '?').join(',');
+    final rows = db.select(
+      'SELECT comment_id FROM comment_likes WHERE user_id = ? AND comment_id IN ($placeholders)',
+      [userId, ...ids],
+    );
+    return rows.map((r) => r['comment_id'] as String).toSet();
+  }
+
+  int countCommentLikes(String commentId) {
+    final rows = db.select(
+      'SELECT COUNT(*) AS cnt FROM comment_likes WHERE comment_id = ?',
+      [commentId],
+    );
+    return rows.first['cnt'] as int? ?? 0;
+  }
+
+  // =========================================================================
+  // ARTICLES
+  // =========================================================================
+
+  void upsertArticles(Iterable<Article> articles) {
+    final now = DateTime.now().toUtc().toIso8601String();
+    final stmt = db.prepare(
+      '''
+      INSERT INTO articles (id, payload_json, published_at, ingested_at)
+      VALUES (?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        payload_json = excluded.payload_json,
+        published_at = excluded.published_at
+      ''',
+    );
+    try {
+      db.execute('BEGIN');
+      for (final a in articles) {
+        stmt.execute([
+          a.id,
+          jsonEncode(a.toJson()),
+          a.publishedAt.toUtc().toIso8601String(),
+          now,
+        ]);
+      }
+      db.execute('COMMIT');
+    } catch (_) {
+      db.execute('ROLLBACK');
+      rethrow;
+    } finally {
+      stmt.dispose();
+    }
+  }
+
+  List<Article> loadArticles() {
+    final rows = db.select('SELECT payload_json FROM articles ORDER BY published_at DESC');
+    final result = <Article>[];
+    for (final r in rows) {
+      try {
+        result.add(
+          Article.fromJson(jsonDecode(r['payload_json'] as String) as Map<String, dynamic>),
+        );
+      } catch (_) {
+        // Skip rows written by an incompatible model version.
+      }
+    }
+    return result;
+  }
+
+  void deleteArticles(Iterable<String> ids) {
+    final list = ids.toList();
+    for (var i = 0; i < list.length; i += 500) {
+      final chunk = list.sublist(i, (i + 500).clamp(0, list.length));
+      final placeholders = List.filled(chunk.length, '?').join(',');
+      db.execute('DELETE FROM articles WHERE id IN ($placeholders)', chunk);
+    }
+  }
+
+  /// Article IDs any reader has bookmarked or queued; these are never pruned.
+  Set<String> getAllSavedArticleIds() {
+    final rows = db.select('SELECT DISTINCT article_id FROM saved_articles');
+    return rows.map((r) => r['article_id'] as String).toSet();
   }
 
   int getCommentCount() {

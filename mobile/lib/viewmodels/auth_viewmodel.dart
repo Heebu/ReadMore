@@ -158,9 +158,9 @@ class AuthViewModel extends ChangeNotifier with SafeChangeNotifier {
   ) async {
     if (displayName.trim().isEmpty ||
         email.trim().isEmpty ||
-        password.length < 6) {
+        password.length < 8) {
       _errorMessage =
-          'Enter your name, valid email, and a 6+ character passphrase.';
+          'Enter your name, valid email, and an 8+ character passphrase.';
       notifyListeners();
       return false;
     }
@@ -225,6 +225,8 @@ class AuthViewModel extends ChangeNotifier with SafeChangeNotifier {
     return false;
   }
 
+  String _resetEmail = '';
+
   Future<bool> requestPasswordReset(String email) async {
     if (email.trim().isEmpty) {
       _errorMessage = 'Please enter your subscriber email.';
@@ -236,6 +238,7 @@ class AuthViewModel extends ChangeNotifier with SafeChangeNotifier {
     _devResetCodeHint = null;
     notifyListeners();
 
+    _resetEmail = email.trim();
     final res = await _repository.requestPasswordResetAsync(email.trim());
     _isLoading = false;
 
@@ -256,8 +259,8 @@ class AuthViewModel extends ChangeNotifier with SafeChangeNotifier {
     required String code,
     required String newPassword,
   }) async {
-    if (code.trim().isEmpty || newPassword.length < 6) {
-      _errorMessage = 'Enter the 6-digit code and a 6+ character passphrase.';
+    if (code.trim().isEmpty || newPassword.length < 8) {
+      _errorMessage = 'Enter the 6-digit code and an 8+ character passphrase.';
       notifyListeners();
       return false;
     }
@@ -266,6 +269,7 @@ class AuthViewModel extends ChangeNotifier with SafeChangeNotifier {
     notifyListeners();
 
     final res = await _repository.resetPasswordAsync(
+      email: _resetEmail,
       token: code.trim(),
       newPassword: newPassword,
     );

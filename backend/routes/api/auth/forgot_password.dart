@@ -1,36 +1,27 @@
-import 'dart:convert';
-import 'dart:io';
 import 'package:backend/backend.dart';
 import 'package:dart_frog/dart_frog.dart';
 
+/// Issues a reset code. The response is identical whether or not the account
+/// exists. The code is delivered out of band (email); in development it is
+/// also returned as `devResetCode` so the flow can be tested.
 Future<Response> onRequest(RequestContext context) async {
-  if (context.request.method != HttpMethod.post) {
-    return Response(statusCode: 405, body: 'Method Not Allowed. Use POST.');
+  if (context.request.method != HttpMethod.post) return methodNotAllowed(['POST']);
+
+  final json = await readJsonBody(context);
+  final email = optString(json, 'email');
+  if (email == null || email.trim().isEmpty) {
+    throw ApiException(400, 'Email address is required.');
   }
 
-  try {
-    final bodyStr = await context.request.body();
-    final json = jsonDecode(bodyStr) as Map<String, dynamic>;
-    final email = json['email'] as String?;
+  final container = context.read<AppContainer>();
+  final code = container.authService.requestPasswordReset(email);
+  // TODO(email): send `code` with the transactional email provider.
 
-    if (email == null || email.trim().isEmpty) {
-      return Response.json(statusCode: 400, body: {'error': 'Email address is required.'});
-    }
-
-    final container = context.read<AppContainer>();
-    final code = container.authService.requestPasswordReset(email);
-    final isProd = Platform.environment['READMORE_ENV'] == 'production';
-
-    return Response.json(
-      body: {
-        'message': 'A 6-digit password reset code has been issued (valid for 15 minutes).',
-        if (!isProd) 'devResetCode': code,
-      },
-    );
-  } catch (e) {
-    return Response.json(
-      statusCode: 404,
-      body: {'error': e.toString().replaceAll('Exception: ', '')},
-    );
-  }
+  return Response.json(
+    body: {
+      'message': 'If an account exists for that email, a 6-digit reset code has been sent. '
+          'It is valid for 15 minutes.',
+      if (container.config.exposeResetCodes && code != null) 'devResetCode': code,
+    },
+  );
 }

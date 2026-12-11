@@ -13,8 +13,8 @@ Response onRequest(RequestContext context) {
   final source = params['source'];
   final tag = params['tag'];
   final sortBy = params['sortBy'] ?? params['sort'] ?? 'latest';
-  final limit = int.tryParse(params['limit'] ?? '20') ?? 20;
-  final offset = int.tryParse(params['offset'] ?? '0') ?? 0;
+  final limit = (int.tryParse(params['limit'] ?? '20') ?? 20).clamp(1, 100);
+  final offset = (int.tryParse(params['offset'] ?? '0') ?? 0).clamp(0, 100000);
 
   final container = context.read<AppContainer>();
   final result = container.newsRepository.getArticlesWithTotal(

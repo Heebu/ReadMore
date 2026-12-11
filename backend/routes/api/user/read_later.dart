@@ -16,8 +16,8 @@ Future<Response> onRequest(RequestContext context) async {
 
   // GET: List user's Read Later articles
   if (context.request.method == HttpMethod.get) {
-    final limit = int.tryParse(context.request.uri.queryParameters['limit'] ?? '20') ?? 20;
-    final offset = int.tryParse(context.request.uri.queryParameters['offset'] ?? '0') ?? 0;
+    final limit = (int.tryParse(context.request.uri.queryParameters['limit'] ?? '20') ?? 20).clamp(1, 100);
+    final offset = (int.tryParse(context.request.uri.queryParameters['offset'] ?? '0') ?? 0).clamp(0, 100000);
 
     final articles = container.engagementService.getSavedArticles(
       userId: user.id,

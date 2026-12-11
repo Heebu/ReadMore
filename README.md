@@ -14,9 +14,12 @@ A complete full-stack news ecosystem built with Dart and Flutter.
 ### 1. Backend (Dart Frog)
 ```bash
 cd backend
-dart_frog dev
-# Runs by default on http://localhost:8080
+READMORE_ENV=development dart_frog dev --port 8085
+# http://localhost:8085 — the apps expect this port
 ```
+Without `READMORE_ENV=development` the server runs in production mode and needs
+`READMORE_JWT_SECRET` and `READMORE_PUBLIC_URL`. See
+[docs/backend_api_documentation.md](docs/backend_api_documentation.md) for all settings.
 
 ### 2. Web App (FlartDart)
 ```bash

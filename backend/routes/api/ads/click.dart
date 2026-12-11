@@ -1,27 +1,18 @@
-import 'dart:convert';
 import 'package:backend/backend.dart';
 import 'package:dart_frog/dart_frog.dart';
 
 Future<Response> onRequest(RequestContext context) async {
-  if (context.request.method != HttpMethod.post) {
-    return Response(statusCode: 405, body: 'Method Not Allowed. Use POST.');
-  }
+  if (context.request.method != HttpMethod.post) return methodNotAllowed(['POST']);
 
-  final bodyStr = await context.request.body();
-  final json = jsonDecode(bodyStr) as Map<String, dynamic>;
-  final adId = json['adId'] as String?;
-
-  if (adId == null || adId.isEmpty) {
-    return Response.json(statusCode: 400, body: {'error': 'adId is required.'});
-  }
+  final json = await readJsonBody(context);
+  final adId = optString(json, 'adId');
+  if (adId == null || adId.isEmpty) throw ApiException(400, 'adId is required.');
 
   final container = context.read<AppContainer>();
-  container.newsRepository.recordAdClick(adId);
+  // Count at most one click per ad per visitor per 30 minutes.
+  final ip = clientIp(context, container.config);
+  final duplicate = globalRateLimiter.hit('adclick|$adId|$ip', 1, const Duration(minutes: 30)) != null;
+  if (!duplicate) container.newsRepository.recordAdClick(adId);
 
-  return Response.json(
-    body: {
-      'adId': adId,
-      'status': 'recorded',
-    },
-  );
+  return Response.json(body: {'adId': adId, 'status': duplicate ? 'duplicate' : 'recorded'});
 }

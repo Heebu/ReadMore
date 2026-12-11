@@ -6,7 +6,7 @@ Response onRequest(RequestContext context) {
     return Response(statusCode: 405, body: 'Method Not Allowed. Use GET.');
   }
 
-  final limit = int.tryParse(context.request.uri.queryParameters['limit'] ?? '10') ?? 10;
+  final limit = (int.tryParse(context.request.uri.queryParameters['limit'] ?? '10') ?? 10).clamp(1, 100);
   final container = context.read<AppContainer>();
   final articles = container.newsRepository.getTrending(limit: limit);
 

@@ -1,11 +1,9 @@
-import 'dart:convert';
 import 'package:backend/backend.dart';
 import 'package:dart_frog/dart_frog.dart';
 
 Future<Response> onRequest(RequestContext context) async {
   final container = context.read<AppContainer>();
 
-  // GET: List notifications
   if (context.request.method == HttpMethod.get) {
     final list = container.newsRepository.getNotifications();
     return Response.json(
@@ -16,18 +14,13 @@ Future<Response> onRequest(RequestContext context) async {
     );
   }
 
-  // POST: Mark notification read
   if (context.request.method == HttpMethod.post) {
-    final bodyStr = await context.request.body();
-    final json = jsonDecode(bodyStr) as Map<String, dynamic>;
-    final id = json['id'] as String?;
-
-    if (id != null) {
-      container.newsRepository.markNotificationRead(id);
-    }
-
+    // Notifications are site-wide broadcasts, so read state belongs to each
+    // reader's device. Acknowledge without changing what everyone else sees.
+    final json = await readJsonBody(context);
+    optString(json, 'id');
     return Response.json(body: {'message': 'Marked as read'});
   }
 
-  return Response(statusCode: 405, body: 'Method Not Allowed.');
+  return methodNotAllowed(['GET', 'POST']);
 }

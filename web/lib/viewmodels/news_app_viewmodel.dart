@@ -342,6 +342,7 @@ class NewsAppViewModel extends ChangeNotifier {
   String? _authError;
   String? _authSuccessMessage;
   String? _devResetCodeHint;
+  String _resetEmail = '';
   String? _profileStatusMessage;
 
   bool get isAuthenticated => _isAuthenticated && _currentUser != null;
@@ -471,8 +472,8 @@ class NewsAppViewModel extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    if (password.length < 6) {
-      _authError = 'Password must be at least 6 characters long.';
+    if (password.length < 8) {
+      _authError = 'Password must be at least 8 characters long.';
       notifyListeners();
       return;
     }
@@ -535,6 +536,7 @@ class NewsAppViewModel extends ChangeNotifier {
     notifyListeners();
 
     if (_service is ApiNewsService) {
+      _resetEmail = email.trim();
       final res = await (_service).requestPasswordResetAsync(email.trim());
       _isAuthLoading = false;
       if (res == null) {
@@ -560,8 +562,8 @@ class NewsAppViewModel extends ChangeNotifier {
   }
 
   Future<bool> confirmPasswordReset(String code, String newPassword) async {
-    if (code.trim().isEmpty || newPassword.length < 6) {
-      _authError = 'Enter your 6-digit code and a new password (6+ characters).';
+    if (code.trim().isEmpty || newPassword.length < 8) {
+      _authError = 'Enter your 6-digit code and a new password (8+ characters).';
       notifyListeners();
       return false;
     }
@@ -573,6 +575,7 @@ class NewsAppViewModel extends ChangeNotifier {
 
     if (_service is ApiNewsService) {
       final res = await (_service).resetPasswordAsync(
+        email: _resetEmail,
         token: code.trim(),
         newPassword: newPassword,
       );
@@ -598,8 +601,8 @@ class NewsAppViewModel extends ChangeNotifier {
   }
 
   Future<void> changePassword(String currentPassword, String newPassword) async {
-    if (newPassword.length < 6) {
-      _profileStatusMessage = 'Error: New password must be at least 6 characters.';
+    if (newPassword.length < 8) {
+      _profileStatusMessage = 'Error: New password must be at least 8 characters.';
       notifyListeners();
       return;
     }

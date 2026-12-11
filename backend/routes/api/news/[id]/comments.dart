@@ -1,14 +1,15 @@
-import 'dart:convert';
 import 'package:backend/backend.dart';
 import 'package:dart_frog/dart_frog.dart';
 import 'package:news_models/news_models.dart';
 
-Future<Response> onRequest(RequestContext context, String id) async {
-  final container = context.read<AppContainer>();
+const _maxCommentLength = 2000;
 
-  // GET: Fetch comments for this article
+Future<Response> onRequest(RequestContext context, String id) async {
+  final repo = context.read<AppContainer>().newsRepository;
+
   if (context.request.method == HttpMethod.get) {
-    final comments = container.newsRepository.getComments(id);
+    final user = context.read<User?>();
+    final comments = repo.getComments(id, viewerId: user?.id);
     return Response.json(
       body: {
         'articleId': id,
@@ -18,40 +19,33 @@ Future<Response> onRequest(RequestContext context, String id) async {
     );
   }
 
-  // POST: Add a new comment
   if (context.request.method == HttpMethod.post) {
-    final bodyStr = await context.request.body();
-    final json = jsonDecode(bodyStr) as Map<String, dynamic>;
+    // Comments are posted under the reader's own account name; author and
+    // avatar cannot be chosen by the client.
+    final user = requireUser(context);
+    if (repo.getArticleById(id) == null) throw ApiException(404, 'Article not found.');
 
-    final user = context.read<User?>();
-    final author = json['author'] as String? ?? user?.displayName ?? 'Anonymous Reader';
-    final avatarUrl = json['avatarUrl'] as String? ??
-        user?.avatarUrl ??
-        'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&h=100&fit=crop';
-    final text = (json['text'] as String?)?.trim() ?? '';
-
-    if (text.isEmpty) {
-      return Response.json(
-        statusCode: 400,
-        body: {'error': 'Comment text cannot be empty.'},
-      );
+    final json = await readJsonBody(context);
+    final text = (optString(json, 'text') ?? '').trim();
+    if (text.isEmpty) throw ApiException(400, 'Comment text cannot be empty.');
+    if (text.length > _maxCommentLength) {
+      throw ApiException(400, 'Comments are limited to $_maxCommentLength characters.');
     }
 
-    final comment = container.newsRepository.addComment(
+    final comment = repo.addComment(
       id,
-      author: author,
-      avatarUrl: avatarUrl,
+      author: user.displayName,
+      avatarUrl: user.avatarUrl ??
+          'https://ui-avatars.com/api/?background=111111&color=ffffff&name=${Uri.encodeComponent(user.displayName)}',
       text: text,
+      userId: user.id,
     );
 
     return Response.json(
       statusCode: 201,
-      body: {
-        'message': 'Comment posted successfully',
-        'comment': comment.toJson(),
-      },
+      body: {'message': 'Comment posted successfully', 'comment': comment.toJson()},
     );
   }
 
-  return Response(statusCode: 405, body: 'Method Not Allowed.');
+  return methodNotAllowed(['GET', 'POST']);
 }

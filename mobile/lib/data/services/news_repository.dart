@@ -95,6 +95,7 @@ abstract class NewsRepository {
   );
   Future<Map<String, dynamic>> requestPasswordResetAsync(String email);
   Future<Map<String, dynamic>> resetPasswordAsync({
+    required String email,
     required String token,
     required String newPassword,
   });
@@ -461,16 +462,10 @@ class ApiNewsRepository implements NewsRepository {
 
   @override
   Future<int> refreshFeedsAsync() async {
+    // The backend polls publishers itself every 15 minutes; forcing a poll is
+    // admin-only, so pull-to-refresh just re-syncs ingested stories.
     try {
-      final uri = Uri.parse('$baseUrl/news/refresh');
-      final resp = await _client
-          .post(uri, headers: _headers())
-          .timeout(const Duration(seconds: 10));
-      if (resp.statusCode == 200) {
-        final data = jsonDecode(resp.body) as Map<String, dynamic>;
-        await syncAllAsync();
-        return (data['newArticlesIngested'] as num?)?.toInt() ?? 0;
-      }
+      await syncAllAsync();
     } catch (_) {}
     return 0;
   }
@@ -798,7 +793,7 @@ class ApiNewsRepository implements NewsRepository {
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode({'email': email, 'password': password}),
           )
-          .timeout(const Duration(seconds: 6));
+          .timeout(const Duration(seconds: 15));
       final data = jsonDecode(resp.body) as Map<String, dynamic>;
       if (resp.statusCode == 200 && data['token'] is String) {
         await setAuthToken(data['token'] as String);
@@ -831,7 +826,7 @@ class ApiNewsRepository implements NewsRepository {
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode(body),
           )
-          .timeout(const Duration(seconds: 6));
+          .timeout(const Duration(seconds: 15));
       final data = jsonDecode(resp.body) as Map<String, dynamic>;
       if (resp.statusCode == 200 && data['token'] is String) {
         await setAuthToken(data['token'] as String);
@@ -861,7 +856,7 @@ class ApiNewsRepository implements NewsRepository {
               'displayName': displayName,
             }),
           )
-          .timeout(const Duration(seconds: 6));
+          .timeout(const Duration(seconds: 15));
       final data = jsonDecode(resp.body) as Map<String, dynamic>;
       if ((resp.statusCode == 200 || resp.statusCode == 201) &&
           data['token'] is String) {
@@ -893,6 +888,7 @@ class ApiNewsRepository implements NewsRepository {
 
   @override
   Future<Map<String, dynamic>> resetPasswordAsync({
+    required String email,
     required String token,
     required String newPassword,
   }) async {
@@ -902,9 +898,9 @@ class ApiNewsRepository implements NewsRepository {
           .post(
             uri,
             headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({'token': token, 'newPassword': newPassword}),
+            body: jsonEncode({'email': email, 'code': token, 'newPassword': newPassword}),
           )
-          .timeout(const Duration(seconds: 6));
+          .timeout(const Duration(seconds: 15));
       return jsonDecode(resp.body) as Map<String, dynamic>;
     } catch (_) {
       return {'error': 'Could not reset passphrase.'};
@@ -927,8 +923,12 @@ class ApiNewsRepository implements NewsRepository {
               'newPassword': newPassword,
             }),
           )
-          .timeout(const Duration(seconds: 6));
-      return jsonDecode(resp.body) as Map<String, dynamic>;
+          .timeout(const Duration(seconds: 15));
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      // Changing the password signs out other sessions and issues a new token.
+      final newToken = data['token'];
+      if (resp.statusCode == 200 && newToken is String) await setAuthToken(newToken);
+      return data;
     } catch (_) {
       return {'error': 'Could not update passphrase.'};
     }

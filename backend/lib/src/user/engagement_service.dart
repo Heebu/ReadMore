@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:news_models/news_models.dart';
 import '../auth/auth_service.dart';
 import '../news/news_repository.dart';
@@ -31,7 +32,7 @@ class EngagementService {
     }
 
     final item = SavedArticleItem(
-      id: 'saved_${DateTime.now().millisecondsSinceEpoch}_${articleId.hashCode}',
+      id: uniqueId('saved'),
       userId: userId,
       articleId: articleId,
       isReadLater: isReadLater,
@@ -90,7 +91,7 @@ class EngagementService {
   }) {
     _db.insertInteraction(
       UserInteraction(
-        id: 'act_${DateTime.now().microsecondsSinceEpoch}',
+        id: uniqueId('act'),
         userId: userId,
         articleId: articleId,
         type: type,
@@ -102,10 +103,10 @@ class EngagementService {
     User? updatedUser;
     if (type == InteractionType.click) {
       _newsRepo.incrementViews(articleId);
-      if (userId != 'guest' && _authService != null) {
+      if (!isGuestId(userId) && _authService != null) {
         updatedUser = _authService.recordArticleRead(userId);
       }
-    } else if (type == InteractionType.dwell30s && userId != 'guest' && _authService != null) {
+    } else if (type == InteractionType.dwell30s && !isGuestId(userId) && _authService != null) {
       updatedUser = _authService.recordArticleRead(userId);
     }
     return updatedUser;
@@ -147,3 +148,14 @@ class EngagementService {
     return normalized;
   }
 }
+
+/// Anonymous readers are tracked as `guest` or `guest:<id>`; they never map to
+/// an account.
+/// Collision-free IDs (clock resolution alone is too coarse on some OSes).
+String uniqueId(String prefix) {
+  final r = Random.secure();
+  final rand = List.generate(10, (_) => r.nextInt(36).toRadixString(36)).join();
+  return '${prefix}_${DateTime.now().microsecondsSinceEpoch}_$rand';
+}
+
+bool isGuestId(String userId) => userId == 'guest' || userId.startsWith('guest:');

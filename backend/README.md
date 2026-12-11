@@ -1,12 +1,15 @@
-# backend
+# ReadMore backend
 
-[![style: dart frog lint][dart_frog_lint_badge]][dart_frog_lint_link]
-[![License: MIT][license_badge]][license_link]
-[![Powered by Dart Frog](https://img.shields.io/endpoint?url=https://tinyurl.com/dartfrog-badge)](https://dart-frog.dev)
+Dart Frog API, feed ingester, and public pages/feeds for ReadMore.
 
-An example application built with dart_frog
+```bash
+# Local development (demo content, relaxed auth conveniences)
+READMORE_ENV=development dart_frog dev --port 8085
 
-[dart_frog_lint_badge]: https://img.shields.io/badge/style-dart_frog_lint-1DF9D2.svg
-[dart_frog_lint_link]: https://pub.dev/packages/dart_frog_lint
-[license_badge]: https://img.shields.io/badge/license-MIT-blue.svg
-[license_link]: https://opensource.org/licenses/MIT
+# Tests
+dart test
+```
+
+Production mode is the default and requires `READMORE_JWT_SECRET` (32+ characters)
+and `READMORE_PUBLIC_URL`. Configuration, security model, endpoints and SEO rules
+are documented in [../docs/backend_api_documentation.md](../docs/backend_api_documentation.md).
