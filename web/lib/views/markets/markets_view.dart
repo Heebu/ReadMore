@@ -1,6 +1,7 @@
 import 'package:flartdart/flartdart.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/widgets/filter_chip_pill.dart';
+import '../../core/widgets/live_data_status.dart';
 import '../../core/widgets/market_quote_card.dart';
 import '../../core/widgets/section_header.dart';
 import '../../viewmodels/news_app_viewmodel.dart';
@@ -45,7 +46,17 @@ class MarketsView extends StatelessWidget {
         ),
         const FDSizedBox(height: 24),
 
-        // Live Market Movers Cards Grid
+        // Live Market Movers Cards Grid (real, delayed quotes only)
+        if (items.isEmpty)
+          LiveDataNote(
+            text: vm.marketsState == WidgetLoadState.loading
+                ? 'Loading market data…'
+                : (vm.marketsState == WidgetLoadState.unavailable
+                    ? 'Market data unavailable right now.'
+                    : 'No quotes available for this sector right now.'),
+            isDarkMode: vm.isDarkMode,
+            italic: true,
+          ),
         FDWrap(
           spacing: 16,
           runSpacing: 16,
@@ -58,6 +69,10 @@ class MarketsView extends StatelessWidget {
             );
           }).toList(),
         ),
+        if (items.isNotEmpty && vm.marketsAttribution != null) ...[
+          const FDSizedBox(height: 12),
+          LiveDataNote(text: vm.marketsAttribution!, isDarkMode: vm.isDarkMode),
+        ],
         const FDSizedBox(height: 32),
 
         // Financial News Feed

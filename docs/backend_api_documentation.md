@@ -60,7 +60,7 @@ flowchart TD
 | `devResetCode` in `/api/auth/forgot_password` | Returned | Never returned (deliver by email) |
 | Google sign-in without an ID token | Allowed when `GOOGLE_CLIENT_ID` is unset (demo button) | Refused; a verified ID token for `GOOGLE_CLIENT_ID` is required |
 | `POST /api/user/subscription` (upgrade) | Grants Pro without payment | `501` until a payment provider is wired up |
-| New ad campaigns | Active immediately | `pending_review` until an admin approves (`PUT /api/ads`) |
+| New ad campaigns | Active immediately | `pending_review` until an admin approves (`PUT /api/admin/ads`) |
 | CORS | Any `localhost` / `127.0.0.1` origin | Only `READMORE_ALLOWED_ORIGINS` |
 | PBKDF2 rounds | 10,000 | 210,000 (run AOT-compiled) |
 
@@ -73,11 +73,13 @@ flowchart TD
   - `READMORE_ADMIN_TOKEN`: shared secret for admin operations via `X-Admin-Token` (feed refresh, ad approval). Accounts with role `admin` are also allowed.
   - `GOOGLE_CLIENT_ID`: OAuth web client ID; Google sign-in is disabled in production without it. Tokens are checked for `aud`, `iss`, `exp` and `email_verified`.
   - `READMORE_TRUST_PROXY`: `true` to read the client IP from `X-Forwarded-For` (only behind a trusted proxy).
+  - `READMORE_FINNHUB_API_KEY`: optional; adds stock and ETF quotes to the markets widget. Without it only crypto and currencies are shown.
+  - `READMORE_COMMENT_BLOCKLIST`: optional comma-separated words or phrases that get a comment rejected.
   - `READMORE_PASSWORD_ITERATIONS`, `READMORE_LOGO_URL`, `READMORE_SITE_NAME`, `READMORE_DB_PATH`: optional overrides.
 - **Persistence (SQLite, `backend/data/readmore.db`):** users (PBKDF2-HMAC-SHA256 hashes; older salted SHA-256 hashes upgrade on next login), saved articles, interactions, comments, per-reader comment likes, ads, hashed reset codes, and **ingested articles** (kept 30 days, or longer while any reader has them saved; capped at 20,000).
 - **Authentication:** `Authorization: Bearer <jwt_token>`. Changing or resetting a password invalidates every earlier token; `change_password` returns a fresh `token`.
 - **Password reset:** 6-digit code, valid 15 minutes, stored hashed, one per account, revoked after 5 wrong guesses. `forgot_password` answers identically whether or not the account exists.
-- **Rate limits (per IP):** sign-in/registration 10 per 5 min; forgot-password 5 per 15 min; reset 10 per 15 min; comments 5/min; ad submissions 5/hour; other writes 60/min; reads 300/min. Exceeding a limit returns `429` with `Retry-After`. Limits are in-memory (one instance).
+- **Rate limits (per IP):** sign-in/registration 10 per 5 min; forgot-password 5 per 15 min; reset 10 per 15 min; comments 5/min; comment reports 20/hour; ad submissions 5/hour; other writes 60/min; reads 300/min. Exceeding a limit returns `429` with `Retry-After`. Limits are in-memory (one instance).
 - **Errors:** always JSON `{ "error": "..." }`. Malformed JSON or wrong field types are `400`; internal errors are `500` without details.
 - **Paging:** `limit` is clamped to 1–100 and `offset` to 0 or more.
 - **Feed ingestion:** polls `FeedCatalog` every 15 minutes as `ReadMoreBot/1.0`. Items without a parseable date are skipped; future dates are clamped to now. Full article text is **not** scraped from publisher sites: readers get the feed excerpt plus a link to the original.
@@ -96,7 +98,7 @@ flowchart TD
 
 Aggregated stories declare the publisher's URL as `rel=canonical`, are `noindex, follow`, and credit the publisher as author and publisher in JSON-LD. Only stories hosted on ReadMore's own domain are indexable and listed in sitemaps. Feeds, sitemaps and pages send `ETag`/`Last-Modified` and answer `If-None-Match` with `304`.
 
-**Deployment note:** route `/news/*`, `/section/*`, `/article/*`, `/rss*`, `/sitemap*.xml` and `/robots.txt` on the public domain to this backend; everything else to the web app.
+**Deployment note:** route `/api/*`, `/news/*`, `/section/*`, `/article/*`, `/rss*`, `/sitemap*.xml`, `/robots.txt` and `/healthz` on the public domain to this backend; everything else to the web app. `deploy/Caddyfile` does exactly this.
 
 ---
 
@@ -127,6 +129,12 @@ Aggregated stories declare the publisher's URL as `rel=canonical`, are `noindex,
 | `GET /api/news/:id/comments` | Path `id`; `isLiked` reflects the signed-in reader | `{ "articleId": id, "count": int, "comments": [...] }` |
 | `POST /api/news/:id/comments` | **Sign-in required.** `{ "text" }` (max 2,000 chars). Author and avatar come from the account. | `201`: `{ "message": ..., "comment": {...} }` |
 | `POST /api/comments/like` | **Sign-in required.** `{ "commentId" }`; toggles the reader's own like | `{ "commentId", "isLiked": bool, "likes": int, "message" }` |
+| `DELETE /api/comments?id=` | **Sign-in required.** Authors delete their own comments; admins any (`403` otherwise) | `{ "message", "commentId" }` |
+| `POST /api/comments/report` | **Sign-in required.** `{ "commentId", "reason": "spam"\|"abuse"\|"other" }`. One report per reader; 3 readers hide the comment until reviewed | `{ "message", "commentId", "hidden": bool }` |
+| `GET /api/admin/comments` | **Admin only.** Reported or hidden comments, most reported first | `{ "count", "comments": [{ "id", "articleId", "author", "userId", "text", "hidden", "reports", "reasons" }] }` |
+| `PUT /api/admin/comments` | **Admin only.** `{ "id", "hidden": bool }`; restoring clears reports | `{ "message", "id" }` |
+
+Comments carry `canDelete` for the current viewer. New comments are checked before saving: more than 2 links, known spam phrases (plus `READMORE_COMMENT_BLOCKLIST`), long runs of one character, all-capitals text, or repeating your last comment return `422` with the reason in `error`.
 
 ---
 
@@ -134,8 +142,9 @@ Aggregated stories declare the publisher's URL as `rel=canonical`, are `noindex,
 
 | Method & Route | Query Parameters | Response Envelope |
 |---|---|---|
-| `GET /api/widgets/weather` | `city` (`New York`, `London`, `Tokyo`, `Paris`, `Lagos`, `San Francisco`), `lat`, `lng` | `{ "weather": { "city": ..., "temperatureC": ..., "condition": ..., "stationCode": ..., "airQualityIndex": ..., "forecast": [...] } }` |
-| `GET /api/widgets/markets` | `sector` (`All`, `Indices`, `Crypto`, `Tech`, `Tech Equities`, `Energy`, `Commodities`, `Currencies`) | `{ "sector": ..., "count": int, "markets": [...] }` |
+| `GET /api/widgets/weather` | `city` (any city name) or `lat` + `lng`. Live from Open-Meteo, cached 15 min | `{ "weather": {...}, "source": "Open-Meteo", "attributionUrl", "asOf" }`; `503` `{ "error", "weather": null }` when unavailable. `stationCode` is empty and `airQualityIndex` is 0 when unknown |
+| `GET /api/widgets/markets` | `sector` (`All`, `Indices`, `Crypto`, `Tech`, `Tech Equities`, `Energy`, `Commodities`, `Currencies`). Crypto from CoinGecko, currencies from ECB rates via Frankfurter, stocks/ETFs from Finnhub when a key is set; cached 5 min | `{ "sector", "count", "markets": [...], "asOf", "delayed": true, "sources": [...] }`; `markets` is empty when no provider answers |
+| `GET /api/widgets/trending` | Hashtags mined from current stories (may be empty) | `{ "trendingTopics": [...] }` |
 | `GET /api/widgets/trending` | — | `{ "trendingTopics": [...] }` |
 
 ---
@@ -146,7 +155,10 @@ Aggregated stories declare the publisher's URL as `rel=canonical`, are `noindex,
 |---|---|---|
 | `GET /api/ads` | Query: `placement`, `category`, `format` | `{ "count": int, "ads": [...] }` |
 | `POST /api/ads` | **Sign-in required.** `SponsoredAd` JSON; `targetUrl` must be `https://`. Server sets ID, stats and status. | `201`: `{ "message", "status": "active"\|"pending_review", "ad" }` |
-| `PUT /api/ads` | **Admin only.** `{ "id", "isActive": bool }` | `{ "ad" }` |
+| `PUT /api/ads` | **Admin only.** `{ "id", "isActive": bool }` (kept for compatibility; prefer `/api/admin/ads`) | `{ "ad" }` |
+| `GET /api/ads/mine` | **Sign-in required.** The advertiser's campaigns | `{ "count", "ads": [{ ..., "reviewStatus" }] }` |
+| `GET /api/admin/ads` | **Admin only.** `status` = `pending`, `approved`, `rejected` or `paused` | `{ "count", "ads": [{ ..., "reviewStatus", "submittedBy" }] }` |
+| `PUT /api/admin/ads` | **Admin only.** `{ "id", "status": "approved"\|"rejected"\|"paused" }`. Only approved campaigns are served | `{ "ad" }` |
 | `POST /api/ads/click` | `{ "adId" }`; one click per ad per visitor per 30 min | `{ "adId", "status": "recorded"\|"duplicate" }` |
 
 ---
@@ -184,15 +196,23 @@ Aggregated stories declare the publisher's URL as `rel=canonical`, are `noindex,
 
 | Method & Route | Payload | Response Envelope |
 |---|---|---|
-| `GET /api/notifications` | — | `{ "count": int, "notifications": [...] }` |
-| `POST /api/notifications` | `{ "id" }`. Acknowledged only; read state is kept on each device because notifications are site-wide | `{ "message": "Marked as read" }` |
+| `GET /api/notifications` | Breaking stories from the last 48 hours; `isRead` is per signed-in reader | `{ "count", "unread", "notifications": [...] }` |
+| `POST /api/notifications` | `{ "id" }` or `{ "all": true }`. Stored for signed-in readers; guests keep read state on their device | `{ "message" }` |
+
+### 3.7 Operations
+
+| Method & Route | Notes | Response |
+|---|---|---|
+| `GET /healthz` | Database check (`503` if it fails) and feed freshness; not logged | `{ "status", "database", "articles", "feeds": { "lastIngestAt", "feedsAnswering", "stale" }, "uptimeSeconds" }` |
+
+Every other request writes one JSON line to stdout: `ts`, `method`, `path` (without the query string), `status`, `ms`. Errors go to stderr.
 
 ---
 
 ## 4. Verification & Local Launch
 
 - **Backend server (local):** `cd backend && READMORE_ENV=development dart_frog dev --port 8085`
-- **Backend server (production):** `dart_frog build`, then AOT-compile `build/bin/server.dart` with `dart compile exe` and run it with the production variables above.
+- **Backend server (production):** `docker build -f backend/Dockerfile -t readmore-backend .` from the repository root, or `deploy/docker-compose.yml` for backend + HTTPS + web app (see `deploy/.env.example`). Without Docker: `dart_frog build`, then in `build/` run `dart build cli` (not `dart compile exe`, which cannot bundle SQLite) and start `bundle/bin/server`.
 - **Backend tests:** `cd backend && dart test`
 - **Web client:** `cd web && dart run build_runner serve web:8081 --hostname 0.0.0.0`
 - **Integration suite:** start the backend in development mode on 8085, then `cd web && dart test test/api_news_service_test.dart`

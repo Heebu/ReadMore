@@ -30,6 +30,12 @@ class ReaderViewModal extends StatefulWidget {
 class _ReaderViewModalState extends State<ReaderViewModal> {
   Object? _keySub;
 
+  /// Comment whose "Report" reason picker is open.
+  String? _reportingCommentId;
+
+  /// Comment awaiting delete confirmation.
+  String? _confirmDeleteCommentId;
+
   @override
   void initState() {
     super.initState();
@@ -899,31 +905,18 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
         ),
         if (!vm.isAuthenticated) ...[
           const FDSizedBox(height: 6),
-          FDWrap(
-            spacing: 4,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              const FDText(
-                'Posting as Guest Reader • ',
-                style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+          FDGestureDetector(
+            key: const ValueKey('reader-comment-signin-link'),
+            onTap: () => vm.openSignInForComments(),
+            child: const FDText(
+              'Sign in to join the discussion',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: AppColors.primaryBlueLight,
+                decoration: TextDecoration.underline,
               ),
-              FDGestureDetector(
-                onTap: () {
-                  vm.closeReaderModal();
-                  vm.openAuthModal(tab: 'signin');
-                },
-                child: const FDText(
-                  'Sign in for subscriber attribution',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primaryBlueLight,
-                    decoration: TextDecoration.underline,
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ] else ...[
           const FDSizedBox(height: 6),
@@ -946,7 +939,9 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
               child: AppTextField(
                 key: ValueKey('reader-comment-input-${article.id}'),
                 value: vm.newCommentDraft,
-                placeholder: 'Record your dispatch remark or commentary...',
+                placeholder: vm.isAuthenticated
+                    ? 'Record your dispatch remark or commentary...'
+                    : 'Sign in to join the discussion',
                 ariaLabel: 'Add comment',
                 backgroundColor: vm.isDarkMode ? const FlartColor('#181920') : const FlartColor('#FFFFFF'),
                 borderColor: vm.isDarkMode ? const FlartColor('#33353F') : const FlartColor('#C8C4B7'),
@@ -965,7 +960,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                   borderRadius: BorderRadius.circular(2),
                 ),
                 child: FDText(
-                  'SUBMIT',
+                  vm.isAuthenticated ? (vm.isPostingComment ? 'POSTING…' : 'SUBMIT') : 'SIGN IN',
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w900,
@@ -978,6 +973,18 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
             ),
           ],
         ),
+        if (vm.commentStatusMessage != null) ...[
+          const FDSizedBox(height: 8),
+          FDText(
+            vm.commentStatusMessage!,
+            key: const ValueKey('reader-comment-status'),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: vm.commentStatusIsError ? const FlartColor('#EF4444') : const FlartColor('#10B981'),
+            ),
+          ),
+        ],
         const FDSizedBox(height: 20),
 
         // Existing Comments List
@@ -1016,13 +1023,36 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                           runSpacing: 4,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            FDImage.network(
-                              c.avatarUrl,
-                              width: 20,
-                              height: 20,
-                              borderRadius: BorderRadius.circular(2),
-                              fit: BoxFit.cover,
-                            ),
+                            if (c.avatarUrl.isNotEmpty)
+                              FDImage.network(
+                                c.avatarUrl,
+                                width: 20,
+                                height: 20,
+                                borderRadius: BorderRadius.circular(2),
+                                fit: BoxFit.cover,
+                              )
+                            else
+                              FDContainer(
+                                decoration: BoxDecoration(
+                                  color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
+                                cssStyle: const {
+                                  'width': '20px',
+                                  'height': '20px',
+                                  'display': 'flex',
+                                  'align-items': 'center',
+                                  'justify-content': 'center',
+                                },
+                                child: FDText(
+                                  c.author.isEmpty ? '?' : c.author.substring(0, 1).toUpperCase(),
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                    color: vm.isDarkMode ? FlartColors.black : FlartColors.white,
+                                  ),
+                                ),
+                              ),
                             FDText(
                               c.author,
                               style: TextStyle(
@@ -1077,6 +1107,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                         color: vm.isDarkMode ? const FlartColor('#D4CFBE') : const FlartColor('#2E2D2A'),
                       ),
                     ),
+                    ..._buildCommentActions(c),
                   ],
                 ),
               );
@@ -1084,5 +1115,72 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
           ),
       ],
     );
+  }
+
+  /// Delete (own comments / moderators) or Report (other readers' comments,
+  /// signed-in only). Unsaved optimistic comments get no actions.
+  List<Widget> _buildCommentActions(ArticleComment c) {
+    final vm = widget.vm;
+    final isPending = c.id.startsWith('c-');
+    if (isPending) return const [];
+    final canReport = !c.canDelete && vm.isAuthenticated;
+    if (!c.canDelete && !canReport) return const [];
+
+    final mutedColor = vm.isDarkMode ? const FlartColor('#8E8C85') : const FlartColor('#666666');
+    Widget action(String label, String key, VoidCallback onTap, {FlartColor? color}) {
+      return FDGestureDetector(
+        key: ValueKey(key),
+        onTap: onTap,
+        child: FDText(
+          label,
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w800,
+            fontFamily: 'Space Grotesk',
+            letterSpacing: 0.06,
+            color: color ?? mutedColor,
+          ),
+        ),
+      );
+    }
+
+    final children = <Widget>[];
+    if (c.canDelete) {
+      if (_confirmDeleteCommentId == c.id) {
+        children.addAll([
+          FDText('Delete this comment?', style: TextStyle(fontSize: 10, color: mutedColor)),
+          action('YES, DELETE', 'comment-delete-confirm-${c.id}', () {
+            setState(() => _confirmDeleteCommentId = null);
+            vm.deleteComment(c.id);
+          }, color: const FlartColor('#EF4444')),
+          action('CANCEL', 'comment-delete-cancel-${c.id}', () => setState(() => _confirmDeleteCommentId = null)),
+        ]);
+      } else {
+        children.add(action('DELETE', 'comment-delete-${c.id}', () => setState(() => _confirmDeleteCommentId = c.id)));
+      }
+    } else if (canReport) {
+      if (_reportingCommentId == c.id) {
+        children.add(FDText('Report as:', style: TextStyle(fontSize: 10, color: mutedColor)));
+        for (final reason in const ['spam', 'abuse', 'other']) {
+          children.add(action(reason.toUpperCase(), 'comment-report-$reason-${c.id}', () {
+            setState(() => _reportingCommentId = null);
+            vm.reportComment(c.id, reason: reason);
+          }));
+        }
+        children.add(action('CANCEL', 'comment-report-cancel-${c.id}', () => setState(() => _reportingCommentId = null)));
+      } else {
+        children.add(action('REPORT', 'comment-report-${c.id}', () => setState(() => _reportingCommentId = c.id)));
+      }
+    }
+
+    return [
+      const FDSizedBox(height: 8),
+      FDWrap(
+        spacing: 12,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: children,
+      ),
+    ];
   }
 }

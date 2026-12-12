@@ -49,13 +49,9 @@ class WeatherSnapshot {
     required this.iconCode,
     required this.humidity,
     required this.windSpeedKmh,
-    this.stationCode = 'KNYC',
-    this.airQualityIndex = 32,
-    this.forecast = const [
-      DailyWeatherForecast(day: 'Tue', temperatureC: 24, condition: 'Sunny', iconCode: '☀️'),
-      DailyWeatherForecast(day: 'Wed', temperatureC: 19, condition: 'Showers', iconCode: '🌧️'),
-      DailyWeatherForecast(day: 'Thu', temperatureC: 21, condition: 'Partly Cloudy', iconCode: '⛅'),
-    ],
+    this.stationCode = '',
+    this.airQualityIndex = 0,
+    this.forecast = const [],
   });
 
   Map<String, dynamic> toJson() => {
@@ -77,18 +73,14 @@ class WeatherSnapshot {
         temperatureC: (json['temperatureC'] as num).toDouble(),
         condition: json['condition'] as String,
         iconCode: json['iconCode'] as String? ?? 'partly-cloudy-day',
-        humidity: (json['humidity'] as num?)?.toInt() ?? 50,
-        windSpeedKmh: (json['windSpeedKmh'] as num?)?.toDouble() ?? 10.0,
-        stationCode: json['stationCode'] as String? ?? 'KNYC',
-        airQualityIndex: (json['airQualityIndex'] as num?)?.toInt() ?? 32,
+        humidity: (json['humidity'] as num?)?.toInt() ?? 0,
+        windSpeedKmh: (json['windSpeedKmh'] as num?)?.toDouble() ?? 0,
+        stationCode: json['stationCode'] as String? ?? '',
+        airQualityIndex: (json['airQualityIndex'] as num?)?.toInt() ?? 0,
         forecast: (json['forecast'] as List<dynamic>?)
                 ?.map((f) => DailyWeatherForecast.fromJson(f as Map<String, dynamic>))
                 .toList() ??
-            const [
-              DailyWeatherForecast(day: 'Tue', temperatureC: 24, condition: 'Sunny', iconCode: '☀️'),
-              DailyWeatherForecast(day: 'Wed', temperatureC: 19, condition: 'Showers', iconCode: '🌧️'),
-              DailyWeatherForecast(day: 'Thu', temperatureC: 21, condition: 'Partly Cloudy', iconCode: '⛅'),
-            ],
+            const [],
       );
 }
 
@@ -108,7 +100,7 @@ class MarketTickerItem {
     required this.changePercent,
     required this.isPositive,
     this.sector = 'All',
-    this.sparkline = const [100.0, 102.5, 101.8, 104.2, 103.5, 105.0],
+    this.sparkline = const [],
   });
 
   Map<String, dynamic> toJson() => {
@@ -131,6 +123,6 @@ class MarketTickerItem {
         sparkline: (json['sparkline'] as List<dynamic>?)
                 ?.map((e) => (e as num).toDouble())
                 .toList() ??
-            const [100.0, 102.5, 101.8, 104.2, 103.5, 105.0],
+            const [],
       );
 }

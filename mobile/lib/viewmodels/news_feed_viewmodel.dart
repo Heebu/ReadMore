@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:news_models/news_models.dart';
-import '../data/mock/mock_data.dart';
 import '../data/services/audio_briefing_service.dart';
 import '../data/services/news_repository.dart';
 import '../data/services/token_storage_service.dart';
@@ -38,19 +37,23 @@ class NewsFeedViewModel extends ChangeNotifier with SafeChangeNotifier {
   String _selectedMarketSector = 'All';
   String _searchQuery = '';
 
-  List<Article> _articles = List.of(MobileMockData.sampleArticles);
+  List<Article> _articles = const [];
   List<Article> _forYouArticles = const [];
   List<Article> _localArticles = const [];
   List<Article> _searchResults = const [];
   List<Article> _breakingArticles = const [];
-  List<NewsCategory> _categories = List.of(MobileMockData.categories);
-  List<MarketTickerItem> _markets = List.of(MobileMockData.marketTicker);
-  List<String> _trendingTags = List.of(MobileMockData.trendingTags);
-  WeatherSnapshot _weather = MobileMockData.cityWeatherMap['New York']!;
-  StoryCluster _fullCoverageCluster = MobileMockData.fullCoverageCluster;
+  List<NewsCategory> _categories = const [];
+  MarketsReport? _markets;
+  final Map<String, MarketsReport> _marketsBySector = {};
+  List<String> _trendingTags = const [];
+  WeatherReport? _weather;
+  StoryCluster? _fullCoverageCluster;
 
   bool _isSyncing = false;
   bool _isSearching = false;
+  bool _isWeatherLoading = false;
+  bool _isMarketsLoading = false;
+  bool _hasSynced = false;
 
   // Morning Intelligence Briefing Dock
   bool _showBottomBriefing = true;
@@ -67,7 +70,15 @@ class NewsFeedViewModel extends ChangeNotifier with SafeChangeNotifier {
   }) : _audioService = audioService ?? AudioBriefingService() {
     _selectedCity = _storage.getCity() ?? 'New York';
     _selectedEdition = _storage.getEdition() ?? _editionForCity(_selectedCity);
-    _weather = _repository.getFallbackWeather(_selectedCity);
+    // Start from whatever the repository already holds: real cached data, or
+    // the labelled sample catalog in debug/demo sample mode. Never invented
+    // weather or prices.
+    _articles = _dedupeArticles(_repository.getCachedArticles());
+    _categories = _repository.getFallbackCategories();
+    _markets = _repository.getCachedMarkets();
+    _trendingTags = _repository.getFallbackTrendingTags();
+    _weather = _repository.getCachedWeather(_selectedCity);
+    _fullCoverageCluster = _repository.getFallbackCluster();
     _localArticles = _computeLocalFallback(_selectedCity);
     _forYouArticles = _articles;
     if (autoLoad) {
@@ -92,21 +103,77 @@ class NewsFeedViewModel extends ChangeNotifier with SafeChangeNotifier {
       ? _breakingArticles
       : _articles.where((a) => a.isBreaking).toList();
   List<NewsCategory> get categories => _categories;
-  List<MarketTickerItem> get markets {
+  /// Report backing the selected sector (null = unavailable / not loaded).
+  MarketsReport? get marketsReport {
     if (_selectedMarketSector == 'All') return _markets;
-    final filtered = _markets
-        .where((m) =>
-            m.sector.toLowerCase() == _selectedMarketSector.toLowerCase())
-        .toList();
-    return filtered.isNotEmpty ? filtered : _markets;
+    return _marketsBySector[_selectedMarketSector] ?? _filteredAllMarkets();
+  }
+
+  MarketsReport? _filteredAllMarkets() {
+    final all = _markets;
+    if (all == null) return null;
+    return MarketsReport(
+      markets: all.markets
+          .where((m) =>
+              m.sector.toLowerCase() == _selectedMarketSector.toLowerCase())
+          .toList(),
+      sources: all.sources,
+      delayed: all.delayed,
+      asOf: all.asOf,
+      isSample: all.isSample,
+    );
+  }
+
+  /// Quotes for the selected sector; empty when unavailable. Never invented.
+  List<MarketTickerItem> get markets => marketsReport?.markets ?? const [];
+
+  /// Quotes for "All" sectors (front page sidebar).
+  List<MarketTickerItem> get allMarkets => _markets?.markets ?? const [];
+  MarketsReport? get allMarketsReport => _markets;
+  bool get isMarketsLoading => _isMarketsLoading;
+
+  /// "Market data: CoinGecko, Frankfurter · delayed" style credit line.
+  String? marketsAttribution([MarketsReport? report]) {
+    final r = report ?? marketsReport;
+    if (r == null || r.markets.isEmpty) return null;
+    if (r.isSample) return 'Sample prices — not real market data';
+    final sources = r.sources.where((s) => s.trim().isNotEmpty).join(', ');
+    final parts = <String>[
+      sources.isNotEmpty ? 'Market data: $sources' : 'Market data',
+      if (r.delayed) 'delayed',
+    ];
+    return parts.join(' · ');
   }
 
   List<String> get trendingTags => _trendingTags;
-  WeatherSnapshot get currentWeather => _weather;
-  StoryCluster get fullCoverageCluster => _fullCoverageCluster;
+
+  /// Live weather for the selected city, or null when unavailable.
+  WeatherReport? get weatherReport => _weather;
+  WeatherSnapshot? get currentWeather => _weather?.weather;
+  bool get isWeatherLoading => _isWeatherLoading;
+
+  StoryCluster? get fullCoverageCluster => _fullCoverageCluster;
   List<TimelineEvent> get clusterTimeline => _repository.getFallbackTimeline();
 
   bool get isBackendConnected => _repository.isBackendConnected;
+
+  /// True while the feed shows the fictional sample catalog (sample mode only).
+  bool get isShowingSampleData => _repository.isShowingSampleData;
+
+  /// Honest offline state: the backend could not be reached and there is no
+  /// sample fallback. Real articles already loaded stay visible.
+  bool get isOffline =>
+      _hasSynced &&
+      !_isSyncing &&
+      !_repository.lastSyncReachedBackend &&
+      !_repository.isShowingSampleData;
+
+  String? get offlineMessage => isOffline
+      ? (_articles.isEmpty
+          ? "We couldn't reach ReadMore. Check your connection and try again."
+          : "You're offline. Showing stories loaded earlier.")
+      : null;
+
   bool get isSyncing => _isSyncing;
   bool get isSearching => _isSearching;
 
@@ -178,34 +245,58 @@ class NewsFeedViewModel extends ChangeNotifier with SafeChangeNotifier {
 
   Future<void> initializeFeed({Set<String>? userTopics}) async {
     _isSyncing = true;
+    _isWeatherLoading = _weather == null;
+    _isMarketsLoading = _markets == null;
     notifyListeners();
 
-    await _repository.syncAllAsync(city: _selectedCity, interests: userTopics);
+    try {
+      await _repository.syncAllAsync(
+          city: _selectedCity, interests: userTopics);
+    } catch (_) {}
     _hydrateFromRepository(userTopics: userTopics);
 
     _isSyncing = false;
+    _isWeatherLoading = false;
+    _isMarketsLoading = false;
+    _hasSynced = true;
     notifyListeners();
   }
 
   Future<void> refreshAll({Set<String>? userTopics}) async {
     _isSyncing = true;
+    _isWeatherLoading = _weather == null;
+    _isMarketsLoading = _markets == null;
     notifyListeners();
-    await _repository.refreshFeedsAsync();
-    await _repository.syncAllAsync(city: _selectedCity, interests: userTopics);
+    try {
+      await _repository.refreshFeedsAsync();
+      await _repository.syncAllAsync(
+          city: _selectedCity, interests: userTopics);
+    } catch (_) {}
     _hydrateFromRepository(userTopics: userTopics);
     _isSyncing = false;
+    _isWeatherLoading = false;
+    _isMarketsLoading = false;
+    _hasSynced = true;
     notifyListeners();
   }
+
+  /// Retry action for the offline/error banner.
+  Future<void> retry({Set<String>? userTopics}) =>
+      refreshAll(userTopics: userTopics);
 
   void _hydrateFromRepository({Set<String>? userTopics}) {
     final loaded = _repository.getCachedArticles();
     if (loaded.isNotEmpty) {
       _articles = _dedupeArticles(loaded);
+    } else if (_repository.isBackendConnected) {
+      _articles = const [];
     }
+    // Otherwise we're offline: keep any real articles loaded earlier.
     _categories = _repository.getFallbackCategories();
-    _markets = _repository.getFallbackMarkets();
+    _markets = _repository.getCachedMarkets();
+    _marketsBySector.clear();
     _trendingTags = _repository.getFallbackTrendingTags();
-    _weather = _repository.getFallbackWeather(_selectedCity);
+    _weather = _repository.getCachedWeather(_selectedCity);
     _fullCoverageCluster = _repository.getFallbackCluster();
     _breakingArticles = _articles.where((a) => a.isBreaking).toList();
     final local = _repository.getCachedArticles(city: _selectedCity);
@@ -251,7 +342,8 @@ class NewsFeedViewModel extends ChangeNotifier with SafeChangeNotifier {
       _selectedEdition = _editionForCity(city);
     }
     await _storage.saveLocation(_selectedCity, _selectedEdition);
-    _weather = _repository.getFallbackWeather(city);
+    _weather = _repository.getCachedWeather(city);
+    _isWeatherLoading = true;
     _localArticles = _computeLocalFallback(city);
     notifyListeners();
 
@@ -259,7 +351,11 @@ class NewsFeedViewModel extends ChangeNotifier with SafeChangeNotifier {
       _repository.fetchWeatherAsync(city),
       _repository.fetchLocalNewsAsync(city: city, country: _selectedEdition),
     ]);
-    _weather = results[0] as WeatherSnapshot;
+    // Ignore a stale response if the reader switched city meanwhile.
+    if (_selectedCity == city) {
+      _weather = results[0] as WeatherReport?;
+      _isWeatherLoading = false;
+    }
     final remoteLocal = results[1] as List<Article>;
     if (remoteLocal.isNotEmpty) {
       _localArticles = remoteLocal;
@@ -283,12 +379,16 @@ class NewsFeedViewModel extends ChangeNotifier with SafeChangeNotifier {
 
   Future<void> setMarketSector(String sector) async {
     _selectedMarketSector = sector;
+    _isMarketsLoading = marketsReport == null;
     notifyListeners();
     final fetched = await _repository.fetchMarketTickersAsync(sector: sector);
-    if (fetched.isNotEmpty && sector == 'All') {
-      _markets = fetched;
-      notifyListeners();
+    if (sector == 'All') {
+      if (fetched != null) _markets = fetched;
+    } else if (fetched != null) {
+      _marketsBySector[sector] = fetched;
     }
+    _isMarketsLoading = false;
+    notifyListeners();
   }
 
   void setSearchQuery(String query, {bool immediate = false}) {

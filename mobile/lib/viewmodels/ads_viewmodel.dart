@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:news_models/news_models.dart';
-import '../data/mock/mock_data.dart';
 import '../data/services/admob_service.dart';
 import '../data/services/news_repository.dart';
 import 'safe_change_notifier.dart';
@@ -10,24 +9,24 @@ class AdsViewModel extends ChangeNotifier with SafeChangeNotifier {
   final NewsRepository _repository;
   final AdMobService _adMobService;
 
-  List<SponsoredAd> _ads = List.of(MobileMockData.initialAds);
+  List<SponsoredAd> _ads = const [];
   bool _isPublishing = false;
 
   AdsViewModel({
     required this._repository,
     AdMobService? adMobService,
-  }) : _adMobService = adMobService ?? AdMobService();
+  }) : _adMobService = adMobService ?? AdMobService() {
+    // Real cached ads, or the fictional sample sponsors in sample mode only.
+    _ads = List.of(_repository.getFallbackAds());
+  }
 
   List<SponsoredAd> get ads => _ads;
   bool get isPublishing => _isPublishing;
   AdMobService get adMobService => _adMobService;
 
   Future<void> syncAds() async {
-    final loaded = await _repository.fetchSponsoredAdsAsync();
-    if (loaded.isNotEmpty) {
-      _ads = loaded;
-      notifyListeners();
-    }
+    _ads = await _repository.fetchSponsoredAdsAsync();
+    notifyListeners();
   }
 
   /// Selects an active backend SponsoredAd matching [placement] and optional [category].
@@ -60,13 +59,17 @@ class AdsViewModel extends ChangeNotifier with SafeChangeNotifier {
     await _repository.recordAdClickAsync(adId);
   }
 
-  Future<bool> publishCampaign(SponsoredAd ad) async {
+  /// Submits a campaign via `POST /api/ads` (sign-in required). The result's
+  /// `value` is the server status: `active` or `pending_review`.
+  Future<ApiResult<String>> publishCampaign(SponsoredAd ad) async {
     _isPublishing = true;
     notifyListeners();
-    _ads = [ad, ..._ads];
-    final ok = await _repository.createAdCampaignAsync(ad);
+    final result = await _repository.createAdCampaignAsync(ad);
+    if (result.ok && result.value != 'pending_review') {
+      _ads = [ad, ..._ads];
+    }
     _isPublishing = false;
     notifyListeners();
-    return ok;
+    return result;
   }
 }

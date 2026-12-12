@@ -50,7 +50,8 @@ class ExploreView extends StatelessWidget {
         ),
         const FDSizedBox(height: 16),
 
-        // Trending Topic Pills
+        // Trending Topic Pills (real topics only; hidden when there are none)
+        if (vm.trendingTags.isNotEmpty)
         FDRow(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [

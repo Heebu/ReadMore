@@ -198,18 +198,40 @@ class FrontPageScreen extends StatelessWidget {
     required bool isDark,
   }) {
     if (hero == null) {
+      final String message;
+      if (feed.isSyncing && feed.articles.isEmpty) {
+        message = 'Loading the latest dispatches…';
+      } else if (feed.isOffline && feed.articles.isEmpty) {
+        message =
+            "We couldn't reach ReadMore, so there are no stories to show yet.";
+      } else {
+        message =
+            'No dispatches currently filed under ${feed.selectedCategory}.';
+      }
       return Container(
         padding: EdgeInsets.all(24.w),
         decoration: BoxDecoration(
           color: AppColors.paper(isDark),
           border: Border.all(color: AppColors.rule(isDark)),
         ),
-        child: Text(
-          'No dispatches currently filed under ${feed.selectedCategory}.',
-          style: AppTypography.editorialBody(
-            fontSize: 15.sp.clamp(14, 17),
-            color: AppColors.ink(isDark),
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              message,
+              style: AppTypography.editorialBody(
+                fontSize: 15.sp.clamp(14, 17),
+                color: AppColors.ink(isDark),
+              ),
+            ),
+            if (feed.isOffline) ...[
+              SizedBox(height: 12.h),
+              OutlinedButton(
+                onPressed: feed.isSyncing ? null : () => feed.retry(),
+                child: const Text('Retry'),
+              ),
+            ],
+          ],
         ),
       );
     }
@@ -268,11 +290,15 @@ class FrontPageScreen extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         WeatherBureauCard(
-          weather: feed.currentWeather,
+          report: feed.weatherReport,
+          isLoading: feed.isWeatherLoading,
+          city: feed.selectedCity,
           isDark: isDark,
           onTapChangeCity: onOpenCityTab,
         ),
         SizedBox(height: 12.h),
+        // Trending tags come from real stories and may be empty: hide then.
+        if (feed.trendingTags.isNotEmpty) ...[
         Container(
           padding: EdgeInsets.all(14.w),
           decoration: BoxDecoration(
@@ -313,10 +339,20 @@ class FrontPageScreen extends StatelessWidget {
           ),
         ),
         SizedBox(height: 12.h),
-        ...feed.markets.take(3).map((m) => Padding(
+        ],
+        ...feed.allMarkets.take(3).map((m) => Padding(
               padding: EdgeInsets.only(bottom: 8.h),
               child: MarketQuoteCard(item: m, isDark: isDark),
             )),
+        MarketDataStatus(
+          hasQuotes: feed.allMarkets.isNotEmpty,
+          isLoading: feed.isMarketsLoading,
+          attribution: feed.allMarkets.isEmpty
+              ? null
+              : feed.marketsAttribution(feed.allMarketsReport),
+          isDark: isDark,
+        ),
+        SizedBox(height: 8.h),
         HybridAdSlot(
           placement: AdPlacement.sidebarRectangle,
           category: feed.selectedCategory,

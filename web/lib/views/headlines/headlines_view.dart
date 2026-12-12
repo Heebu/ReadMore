@@ -75,13 +75,7 @@ class HeadlinesView extends StatelessWidget {
                       if (remainingArticles.isNotEmpty)
                         ArticlesGrid(articles: remainingArticles, columns: 2, vm: vm),
                     ] else
-                      EmptyStateWidget(
-                        emoji: '📰',
-                        title: 'No dispatches in this section yet',
-                        description: 'Try another category or view Top Global Headlines.',
-                        actionLabel: 'Back to Top Stories',
-                        onAction: () => vm.setSelectedCategory('top'),
-                      ),
+                      _buildEmptyState(),
                   ],
                 ),
               ),
@@ -99,8 +93,10 @@ class HeadlinesView extends StatelessWidget {
                     const FDSizedBox(height: 20),
                     SidebarAdRectangle(vm: vm, category: vm.selectedCategory),
                     const FDSizedBox(height: 20),
-                    TrendingTopicsSidebarWidget(vm: vm),
-                    const FDSizedBox(height: 20),
+                    if (vm.trendingTags.isNotEmpty) ...[
+                      TrendingTopicsSidebarWidget(vm: vm),
+                      const FDSizedBox(height: 20),
+                    ],
                     TopReadLeaderboardWidget(vm: vm),
                     const FDSizedBox(height: 20),
                     MorningBriefingPromoWidget(vm: vm),
@@ -132,22 +128,45 @@ class HeadlinesView extends StatelessWidget {
                 if (remainingArticles.isNotEmpty)
                   ArticlesGrid(articles: remainingArticles, columns: isTablet ? 2 : 1, vm: vm),
               ] else
-                EmptyStateWidget(
-                  emoji: '📰',
-                  title: 'No dispatches in this section yet',
-                  description: 'Try another category or view Top Global Headlines.',
-                  actionLabel: 'Back to Top Stories',
-                  onAction: () => vm.setSelectedCategory('top'),
-                ),
+                _buildEmptyState(),
               const FDSizedBox(height: 32),
               WeatherSidebarWidget(vm: vm),
               const FDSizedBox(height: 20),
               MarketWatchSidebarWidget(vm: vm),
-              const FDSizedBox(height: 20),
-              TrendingTopicsSidebarWidget(vm: vm),
+              if (vm.trendingTags.isNotEmpty) ...[
+                const FDSizedBox(height: 20),
+                TrendingTopicsSidebarWidget(vm: vm),
+              ],
             ],
           ),
       ],
+    );
+  }
+
+  /// Honest empty state: loading, offline (with Retry), or genuinely empty.
+  Widget _buildEmptyState() {
+    if (vm.isInitialLoading) {
+      return const EmptyStateWidget(
+        emoji: '⏳',
+        title: 'Loading the latest dispatches…',
+        description: 'Fetching stories from the ReadMore newsroom.',
+      );
+    }
+    if (vm.isOffline) {
+      return EmptyStateWidget(
+        emoji: '📡',
+        title: "Can't reach ReadMore right now",
+        description: 'Check your connection and try again. We never show made-up stories in their place.',
+        actionLabel: vm.isRetrying ? 'Retrying…' : 'Retry',
+        onAction: () => vm.retrySync(),
+      );
+    }
+    return EmptyStateWidget(
+      emoji: '📰',
+      title: 'No dispatches in this section yet',
+      description: 'Try another category or view Top Global Headlines.',
+      actionLabel: 'Back to Top Stories',
+      onAction: () => vm.setSelectedCategory('top'),
     );
   }
 

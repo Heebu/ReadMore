@@ -178,6 +178,7 @@ class FullCoverageBroadsheetBlock extends StatelessWidget {
     final feed = context.watch<NewsFeedViewModel>();
     final isDark = context.watch<AuthViewModel>().isDarkMode;
     final cluster = feed.fullCoverageCluster;
+    if (cluster == null) return const SizedBox.shrink();
     final ink = AppColors.ink(isDark);
     final subInk = AppColors.inkSecondary(isDark);
 

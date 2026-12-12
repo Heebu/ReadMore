@@ -68,7 +68,9 @@ class CityChronicleScreen extends StatelessWidget {
         ),
         SizedBox(height: 12.h),
         WeatherBureauCard(
-          weather: feed.currentWeather,
+          report: feed.weatherReport,
+          isLoading: feed.isWeatherLoading,
+          city: feed.selectedCity,
           isDark: isDark,
         ),
         SizedBox(height: 12.h),

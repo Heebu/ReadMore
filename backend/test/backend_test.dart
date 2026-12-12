@@ -95,17 +95,6 @@ void main() {
       expect(engagement.getSavedArticles(userId: 'usr_1'), isEmpty);
     });
 
-    test('WidgetService weather and markets', () {
-      final widgetService = WidgetService();
-      final weather = widgetService.getWeather(city: 'London');
-      expect(weather.city, equals('London'));
-      expect(weather.temperatureC, isNotNull);
-
-      final markets = widgetService.getMarketTicker();
-      expect(markets.length, greaterThanOrEqualTo(5));
-      expect(markets.any((m) => m.symbol.contains('BTC')), isTrue);
-    });
-
     test('SeoService Google News sitemap, Schema.org JSON-LD, robots.txt, and RSS', () {
       final repo = NewsRepository(seedDemoContent: false);
       repo.addArticles([

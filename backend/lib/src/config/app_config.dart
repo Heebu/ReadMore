@@ -29,6 +29,8 @@ class AppConfig {
     this.trustProxy = false,
     this.siteName = 'ReadMore News',
     int? passwordIterations,
+    this.finnhubApiKey,
+    this.commentBlocklist = const [],
   }) : passwordIterations = passwordIterations ?? (isDevelopment ? 10000 : 210000);
 
   /// Development defaults, used by tests and by `READMORE_ENV=development`.
@@ -92,6 +94,12 @@ class AppConfig {
       trustProxy: read('READMORE_TRUST_PROXY') == 'true',
       siteName: read('READMORE_SITE_NAME') ?? 'ReadMore News',
       passwordIterations: int.tryParse(read('READMORE_PASSWORD_ITERATIONS') ?? ''),
+      finnhubApiKey: read('READMORE_FINNHUB_API_KEY'),
+      commentBlocklist: (read('READMORE_COMMENT_BLOCKLIST') ?? '')
+          .split(',')
+          .map((w) => w.trim().toLowerCase())
+          .where((w) => w.isNotEmpty)
+          .toList(),
     );
   }
 
@@ -133,6 +141,14 @@ class AppConfig {
   /// uses 10,000 for speed. Existing hashes are upgraded on next login when
   /// this is raised.
   final int passwordIterations;
+
+  /// Optional Finnhub key for stock and ETF quotes. Without it the markets
+  /// widget shows crypto and currencies only.
+  final String? finnhubApiKey;
+
+  /// Extra words or phrases (comma-separated in `READMORE_COMMENT_BLOCKLIST`)
+  /// that cause a comment to be rejected.
+  final List<String> commentBlocklist;
 
   /// Demo stories, demo comments and the demo account.
   bool get seedDemoContent => isDevelopment;

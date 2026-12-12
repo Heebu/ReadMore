@@ -70,6 +70,12 @@ class MarketsScreen extends StatelessWidget {
               padding: EdgeInsets.only(bottom: 8.h),
               child: MarketQuoteCard(item: item, isDark: isDark),
             )),
+        MarketDataStatus(
+          hasQuotes: feed.markets.isNotEmpty,
+          isLoading: feed.isMarketsLoading,
+          attribution: feed.marketsAttribution(),
+          isDark: isDark,
+        ),
         SizedBox(height: 14.h),
         Text(
           'BUSINESS & ECONOMIC DISPATCHES',

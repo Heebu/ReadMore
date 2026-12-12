@@ -15,6 +15,10 @@ class FullCoverageBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.of(context).isSmall;
     final cluster = vm.fullCoverageCluster;
+    if (cluster == null) {
+      // No real story cluster available: hide the block rather than invent one.
+      return const FDSizedBox(height: 0);
+    }
 
     return FDContainer(
       id: 'full-coverage-block',

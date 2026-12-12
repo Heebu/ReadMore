@@ -35,6 +35,22 @@ class FullCoverageSheet extends StatelessWidget {
     final ink = AppColors.ink(isDark);
     final subInk = AppColors.inkSecondary(isDark);
 
+    if (cluster == null) {
+      return Material(
+        color: AppColors.paper(isDark),
+        child: Padding(
+          padding: EdgeInsets.all(24.w),
+          child: Text(
+            'Full coverage is unavailable right now.',
+            style: AppTypography.uiSans(
+              fontSize: 13.sp.clamp(12, 15),
+              color: subInk,
+            ),
+          ),
+        ),
+      );
+    }
+
     final allInCluster = <Article>[
       cluster.primaryArticle,
       ...cluster.alternativePerspectives,

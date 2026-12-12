@@ -52,6 +52,62 @@ class _NewspaperPageSheetState extends State<NewspaperPageSheet> {
     }
   }
 
+  Future<void> _handleOutcome(
+    BuildContext context,
+    CommentOutcome outcome,
+  ) async {
+    if (outcome.needsSignIn) {
+      await AuthSheet.show(context);
+      return;
+    }
+    final message = outcome.message;
+    if (message != null && message.isNotEmpty) {
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
+  Future<void> _onCommentAction(
+    BuildContext context,
+    ReaderViewModel reader,
+    String commentId,
+    String action,
+  ) async {
+    CommentOutcome outcome;
+    if (action == 'delete') {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Delete comment?'),
+          content: const Text('This removes your comment for everyone.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Delete'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+      outcome = await reader.deleteComment(commentId);
+      if (outcome.ok) {
+        outcome = const CommentOutcome(ok: true, message: 'Comment deleted.');
+      }
+    } else if (action.startsWith('report:')) {
+      outcome = await reader.reportComment(
+        commentId,
+        action.substring('report:'.length),
+      );
+    } else {
+      return;
+    }
+    if (context.mounted) await _handleOutcome(context, outcome);
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthViewModel>();
@@ -427,27 +483,16 @@ class _NewspaperPageSheetState extends State<NewspaperPageSheet> {
                     ),
                     SizedBox(height: 4.h),
                     if (!auth.isAuthenticated)
-                      Wrap(
-                        children: [
-                          Text(
-                            'Posting as Guest Reader • ',
-                            style: AppTypography.uiSans(
-                              fontSize: 11.sp.clamp(10, 13),
-                              color: subInk,
-                            ),
+                      InkWell(
+                        onTap: () => AuthSheet.show(context),
+                        child: Text(
+                          'Sign in to join the discussion',
+                          style: AppTypography.deskLabel(
+                            fontSize: 10.5.sp.clamp(10, 12.5),
+                            color: ink,
+                            decoration: TextDecoration.underline,
                           ),
-                          InkWell(
-                            onTap: () => AuthSheet.show(context),
-                            child: Text(
-                              'Sign in for subscriber attribution',
-                              style: AppTypography.deskLabel(
-                                fontSize: 10.5.sp.clamp(10, 12.5),
-                                color: ink,
-                                decoration: TextDecoration.underline,
-                              ),
-                            ),
-                          ),
-                        ],
+                        ),
                       )
                     else
                       Text(
@@ -463,8 +508,14 @@ class _NewspaperPageSheetState extends State<NewspaperPageSheet> {
                         Expanded(
                           child: TextField(
                             controller: _commentController,
-                            decoration: const InputDecoration(
-                              hintText: 'Add a dispatch remark...',
+                            readOnly: !auth.isAuthenticated,
+                            onTap: auth.isAuthenticated
+                                ? null
+                                : () => AuthSheet.show(context),
+                            decoration: InputDecoration(
+                              hintText: auth.isAuthenticated
+                                  ? 'Add a dispatch remark...'
+                                  : 'Sign in to join the discussion',
                             ),
                           ),
                         ),
@@ -476,17 +527,29 @@ class _NewspaperPageSheetState extends State<NewspaperPageSheet> {
                                 ? AppColors.inkBlack
                                 : AppColors.paperWhite,
                           ),
-                          onPressed: () {
+                          onPressed: () async {
+                            if (!auth.isAuthenticated) {
+                              await AuthSheet.show(context);
+                              return;
+                            }
                             final text = _commentController.text.trim();
                             if (text.isEmpty) return;
-                            reader.postComment(
+                            _commentController.clear();
+                            final outcome = await reader.postComment(
                               text,
                               author: auth.commentAuthorLabel,
+                              avatarUrl: auth.currentUser.avatarUrl ?? '',
                             );
-                            _commentController.clear();
+                            if (!outcome.ok && outcome.message != null) {
+                              // Give the reader their text back to edit.
+                              _commentController.text = text;
+                            }
+                            if (context.mounted) {
+                              await _handleOutcome(context, outcome);
+                            }
                           },
                           child: Text(
-                            'POST',
+                            auth.isAuthenticated ? 'POST' : 'SIGN IN',
                             style: AppTypography.deskLabel(
                               fontSize: 10.sp.clamp(9, 12),
                               color: isDark
@@ -533,16 +596,44 @@ class _NewspaperPageSheetState extends State<NewspaperPageSheet> {
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
-                                    InkWell(
-                                      onTap: () =>
-                                          reader.toggleCommentLike(comment.id),
-                                      child: Text(
-                                        '♥ ${comment.likes}',
-                                        style: AppTypography.deskLabel(
-                                          fontSize: 10.sp.clamp(9, 12),
-                                          color: subInk,
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        InkWell(
+                                          onTap: () async {
+                                            if (!auth.isAuthenticated) {
+                                              await AuthSheet.show(context);
+                                              return;
+                                            }
+                                            final outcome = await reader
+                                                .toggleCommentLike(comment.id);
+                                            if (context.mounted) {
+                                              await _handleOutcome(
+                                                  context, outcome);
+                                            }
+                                          },
+                                          child: Text(
+                                            '♥ ${comment.likes}',
+                                            style: AppTypography.deskLabel(
+                                              fontSize: 10.sp.clamp(9, 12),
+                                              color: subInk,
+                                            ),
+                                          ),
                                         ),
-                                      ),
+                                        if (comment.canDelete ||
+                                            auth.isAuthenticated)
+                                          _CommentMenu(
+                                            canDelete: comment.canDelete,
+                                            color: subInk,
+                                            onSelected: (action) =>
+                                                _onCommentAction(
+                                              context,
+                                              reader,
+                                              comment.id,
+                                              action,
+                                            ),
+                                          ),
+                                      ],
                                     ),
                                   ],
                                 ),
@@ -565,6 +656,41 @@ class _NewspaperPageSheetState extends State<NewspaperPageSheet> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Small overflow menu on a comment: Delete for your own (or as moderator),
+/// Report for other readers' comments.
+class _CommentMenu extends StatelessWidget {
+  final bool canDelete;
+  final Color color;
+  final ValueChanged<String> onSelected;
+
+  const _CommentMenu({
+    required this.canDelete,
+    required this.color,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<String>(
+      tooltip: 'Comment options',
+      padding: EdgeInsets.zero,
+      iconSize: 18,
+      icon: Icon(Icons.more_vert, size: 18, color: color),
+      onSelected: onSelected,
+      itemBuilder: (_) => canDelete
+          ? const [
+              PopupMenuItem(value: 'delete', child: Text('Delete')),
+            ]
+          : const [
+              PopupMenuItem(value: 'report:spam', child: Text('Report as spam')),
+              PopupMenuItem(
+                  value: 'report:abuse', child: Text('Report as abusive')),
+              PopupMenuItem(value: 'report:other', child: Text('Report (other)')),
+            ],
     );
   }
 }

@@ -45,6 +45,51 @@ class _FullCoverageModalState extends State<FullCoverageModal> {
     final vm = widget.vm;
     final isMobile = widget.isMobile;
     final cluster = vm.fullCoverageCluster;
+    if (cluster == null) {
+      return FDContainer(
+        onClick: () => vm.closeFullCoverageModal(),
+        decoration: const BoxDecoration(color: FlartColor('rgba(0, 0, 0, 0.85)')),
+        cssStyle: const {
+          'position': 'fixed',
+          'top': '0',
+          'left': '0',
+          'right': '0',
+          'bottom': '0',
+          'z-index': '1000',
+        },
+        child: FDCenter(
+          child: FDContainer(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: vm.isDarkMode ? const FlartColor('#15161C') : const FlartColor('#FFFFFF'),
+              borderRadius: BorderRadius.circular(3),
+            ),
+            child: FDColumn(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FDText(
+                  'Full coverage is unavailable right now.',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    fontFamily: 'Space Grotesk',
+                    color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                  ),
+                ),
+                const FDSizedBox(height: 12),
+                FDGestureDetector(
+                  onTap: () => vm.closeFullCoverageModal(),
+                  child: const FDText(
+                    'CLOSE',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: FlartColors.grey),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     return FDContainer(
       onClick: () => vm.closeFullCoverageModal(),

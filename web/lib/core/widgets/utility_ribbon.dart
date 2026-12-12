@@ -20,6 +20,7 @@ class UtilityRibbon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final weather = vm.currentWeather;
+    final ribbonTickers = vm.allMarketTickers.take(3).toList();
 
     return FDContainer(
       width: double.infinity,
@@ -70,8 +71,9 @@ class UtilityRibbon extends StatelessWidget {
                         color: vm.isDarkMode ? const FlartColor('#A2A096') : const FlartColor('#4A4842'),
                       ),
                     ),
-                    if (!isMobile)
+                    if (!isMobile && weather != null)
                       const FDText('·', style: TextStyle(fontSize: 12, color: AppColors.borderRegular)),
+                    if (weather != null)
                     FDContainer(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
@@ -115,7 +117,8 @@ class UtilityRibbon extends StatelessWidget {
                 runSpacing: 4,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  if (!isMobile && !isTablet)
+                  // Real (delayed) quotes only; hidden when market data is unavailable.
+                  if (!isMobile && !isTablet && ribbonTickers.isNotEmpty)
                     FDGestureDetector(
                       onTap: () => vm.setActiveScreen('markets'),
                       child: FDContainer(
@@ -124,33 +127,25 @@ class UtilityRibbon extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            FDText(
-                              'S&P 5,984 ▲0.72%',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                                fontFamily: 'Space Grotesk',
-                                color: vm.isDarkMode ? const FlartColor('#C8C6BC') : const FlartColor('#333333'),
+                            for (final m in ribbonTickers) ...[
+                              FDText(
+                                '${m.symbol} ${_formatPrice(m.price)} ${m.isPositive ? '▲' : '▼'}${m.changePercent.abs().toStringAsFixed(2)}%',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                  fontFamily: 'Space Grotesk',
+                                  color: vm.isDarkMode ? const FlartColor('#C8C6BC') : const FlartColor('#333333'),
+                                ),
                               ),
-                            ),
-                            const FDSizedBox(width: 12),
+                              const FDSizedBox(width: 12),
+                            ],
                             FDText(
-                              'BTC \$98,650 ▲3.65%',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
+                              vm.isShowingSampleData ? 'SAMPLE' : 'DELAYED',
+                              style: const TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w700,
                                 fontFamily: 'Space Grotesk',
-                                color: vm.isDarkMode ? const FlartColor('#C8C6BC') : const FlartColor('#333333'),
-                              ),
-                            ),
-                            const FDSizedBox(width: 12),
-                            FDText(
-                              'BRENT \$74.20 ▼1.15%',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                                fontFamily: 'Space Grotesk',
-                                color: vm.isDarkMode ? const FlartColor('#C8C6BC') : const FlartColor('#333333'),
+                                color: AppColors.textMuted,
                               ),
                             ),
                           ],
@@ -193,5 +188,18 @@ class UtilityRibbon extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  static String _formatPrice(double price) {
+    if (price >= 1000) {
+      final whole = price.round().toString();
+      final buf = StringBuffer();
+      for (var i = 0; i < whole.length; i++) {
+        if (i > 0 && (whole.length - i) % 3 == 0) buf.write(',');
+        buf.write(whole[i]);
+      }
+      return buf.toString();
+    }
+    return price < 10 ? price.toStringAsFixed(4) : price.toStringAsFixed(2);
   }
 }

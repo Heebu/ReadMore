@@ -62,7 +62,7 @@ Future<Response> onRequest(RequestContext context) async {
         isActive: autoApprove,
         createdAt: DateTime.now(),
       );
-      container.newsRepository.createSponsoredAd(ad);
+      container.newsRepository.createSponsoredAd(ad, submittedBy: user.id);
 
       return Response.json(
         statusCode: 201,

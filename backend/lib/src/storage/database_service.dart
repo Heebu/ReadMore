@@ -112,10 +112,29 @@ class DatabaseService {
         user_id TEXT NOT NULL,
         PRIMARY KEY (comment_id, user_id)
       );
+
+      -- One report per reader per comment.
+      CREATE TABLE IF NOT EXISTS comment_reports (
+        comment_id TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        reason TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        PRIMARY KEY (comment_id, user_id)
+      );
+
+      -- Notification read state per reader.
+      CREATE TABLE IF NOT EXISTS notification_reads (
+        user_id TEXT NOT NULL,
+        notification_id TEXT NOT NULL,
+        PRIMARY KEY (user_id, notification_id)
+      );
     ''');
 
     _addColumnIfMissing('users', 'token_version', 'INTEGER NOT NULL DEFAULT 0');
     _addColumnIfMissing('article_comments', 'user_id', 'TEXT');
+    _addColumnIfMissing('article_comments', 'hidden', 'INTEGER NOT NULL DEFAULT 0');
+    _addColumnIfMissing('sponsored_ads', 'review_status', 'TEXT');
+    _addColumnIfMissing('sponsored_ads', 'submitted_by', 'TEXT');
     // Plain-text reset codes from older builds are no longer valid.
     db.execute('DELETE FROM password_reset_tokens');
   }
@@ -396,6 +415,97 @@ class DatabaseService {
         .toList();
   }
 
+  /// Owner and moderation state of an article's comments.
+  Map<String, ({String? userId, bool hidden})> getCommentMeta(String articleId) {
+    final rows = db.select(
+      'SELECT id, user_id, hidden FROM article_comments WHERE article_id = ?',
+      [articleId],
+    );
+    return {
+      for (final r in rows)
+        r['id'] as String: (userId: r['user_id'] as String?, hidden: (r['hidden'] as int? ?? 0) != 0),
+    };
+  }
+
+  /// Article a comment belongs to, or null if it does not exist.
+  String? getCommentArticleId(String commentId) {
+    final rows = db.select('SELECT article_id FROM article_comments WHERE id = ?', [commentId]);
+    return rows.isEmpty ? null : rows.first['article_id'] as String;
+  }
+
+  void setCommentHidden(String commentId, {required bool hidden}) {
+    db.execute('UPDATE article_comments SET hidden = ? WHERE id = ?', [if (hidden) 1 else 0, commentId]);
+    if (!hidden) db.execute('DELETE FROM comment_reports WHERE comment_id = ?', [commentId]);
+  }
+
+  void deleteComment(String commentId) {
+    db.execute('DELETE FROM article_comments WHERE id = ?', [commentId]);
+    db.execute('DELETE FROM comment_likes WHERE comment_id = ?', [commentId]);
+    db.execute('DELETE FROM comment_reports WHERE comment_id = ?', [commentId]);
+  }
+
+  /// Records a report; returns how many different readers have reported it.
+  int addCommentReport(String commentId, String userId, String reason) {
+    db.execute(
+      'INSERT OR IGNORE INTO comment_reports (comment_id, user_id, reason, created_at) VALUES (?, ?, ?, ?)',
+      [commentId, userId, reason, DateTime.now().toUtc().toIso8601String()],
+    );
+    final rows = db.select('SELECT COUNT(*) AS cnt FROM comment_reports WHERE comment_id = ?', [commentId]);
+    return rows.first['cnt'] as int;
+  }
+
+  /// Comments with open reports or hidden by moderation, most reported first.
+  List<Map<String, Object?>> listModerationQueue({int limit = 100}) {
+    final rows = db.select(
+      '''
+      SELECT c.id, c.article_id, c.author, c.text, c.created_at, c.hidden, c.user_id,
+             COUNT(r.user_id) AS reports, GROUP_CONCAT(DISTINCT r.reason) AS reasons
+      FROM article_comments c
+      LEFT JOIN comment_reports r ON r.comment_id = c.id
+      GROUP BY c.id
+      HAVING reports > 0 OR c.hidden = 1
+      ORDER BY reports DESC, c.created_at DESC
+      LIMIT ?
+      ''',
+      [limit],
+    );
+    return [
+      for (final r in rows)
+        {
+          'id': r['id'],
+          'articleId': r['article_id'],
+          'author': r['author'],
+          'userId': r['user_id'],
+          'text': r['text'],
+          'createdAt': r['created_at'],
+          'hidden': (r['hidden'] as int? ?? 0) != 0,
+          'reports': r['reports'],
+          'reasons': ((r['reasons'] as String?) ?? '').split(',').where((s) => s.isNotEmpty).toList(),
+        },
+    ];
+  }
+
+  Set<String> getReadNotificationIds(String userId) => db
+      .select('SELECT notification_id FROM notification_reads WHERE user_id = ?', [userId])
+      .map((r) => r['notification_id'] as String)
+      .toSet();
+
+  void markNotificationsRead(String userId, Iterable<String> ids) {
+    final stmt = db.prepare('INSERT OR IGNORE INTO notification_reads (user_id, notification_id) VALUES (?, ?)');
+    try {
+      db.execute('BEGIN');
+      for (final id in ids) {
+        stmt.execute([userId, id]);
+      }
+      db.execute('COMMIT');
+    } catch (_) {
+      db.execute('ROLLBACK');
+      rethrow;
+    } finally {
+      stmt.dispose();
+    }
+  }
+
   void updateCommentLikes(String commentId, int likes) {
     db.execute('UPDATE article_comments SET likes = ? WHERE id = ?', [likes, commentId]);
   }
@@ -505,12 +615,28 @@ class DatabaseService {
   void upsertAd(SponsoredAd ad) {
     db.execute(
       '''
-      INSERT OR REPLACE INTO sponsored_ads (id, payload_json, impressions, clicks)
+      INSERT INTO sponsored_ads (id, payload_json, impressions, clicks)
       VALUES (?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        payload_json = excluded.payload_json,
+        impressions = excluded.impressions,
+        clicks = excluded.clicks
       ''',
       [ad.id, jsonEncode(ad.toJson()), ad.impressions, ad.clicks],
     );
   }
+
+  void setAdReview(String adId, String status, {String? submittedBy}) {
+    db.execute(
+      'UPDATE sponsored_ads SET review_status = ?, submitted_by = COALESCE(?, submitted_by) WHERE id = ?',
+      [status, submittedBy, adId],
+    );
+  }
+
+  Map<String, ({String? status, String? submittedBy})> getAdReviews() => {
+        for (final r in db.select('SELECT id, review_status, submitted_by FROM sponsored_ads'))
+          r['id'] as String: (status: r['review_status'] as String?, submittedBy: r['submitted_by'] as String?),
+      };
 
   List<SponsoredAd> getAds() {
     final rows = db.select('SELECT payload_json, impressions, clicks FROM sponsored_ads');

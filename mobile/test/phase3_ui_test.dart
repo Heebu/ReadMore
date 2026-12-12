@@ -14,7 +14,7 @@ Future<void> _pumpAppAtSize(WidgetTester tester, Size size) async {
   SharedPreferences.setMockInitialValues({});
   GoogleFonts.config.allowRuntimeFetching = false;
   final storage = await TokenStorageService.create();
-  final repository = ApiNewsRepository(storage: storage);
+  final repository = ApiNewsRepository(storage: storage, useSampleData: true);
 
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;

@@ -10,6 +10,10 @@ class ArticleComment {
   int likes;
   bool isLiked;
 
+  /// True when the current viewer wrote this comment or is a moderator,
+  /// so the app can offer "Delete".
+  bool canDelete;
+
   ArticleComment({
     required this.id,
     this.articleId = '',
@@ -20,6 +24,7 @@ class ArticleComment {
     DateTime? createdAt,
     this.likes = 0,
     this.isLiked = false,
+    this.canDelete = false,
   }) : createdAt = createdAt ?? DateTime.now();
 
   Map<String, dynamic> toJson() => {
@@ -32,14 +37,14 @@ class ArticleComment {
         'createdAt': createdAt.toIso8601String(),
         'likes': likes,
         'isLiked': isLiked,
+        'canDelete': canDelete,
       };
 
   factory ArticleComment.fromJson(Map<String, dynamic> json) => ArticleComment(
         id: json['id'] as String,
         articleId: json['articleId'] as String? ?? '',
         author: json['author'] as String,
-        avatarUrl: json['avatarUrl'] as String? ??
-            'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&h=100&fit=crop',
+        avatarUrl: json['avatarUrl'] as String? ?? '',
         text: json['text'] as String,
         timeAgo: json['timeAgo'] as String? ?? 'Just now',
         createdAt: json['createdAt'] != null
@@ -47,6 +52,7 @@ class ArticleComment {
             : DateTime.now(),
         likes: (json['likes'] as num?)?.toInt() ?? 0,
         isLiked: json['isLiked'] as bool? ?? false,
+        canDelete: json['canDelete'] as bool? ?? false,
       );
 
   ArticleComment copyWith({
@@ -59,6 +65,7 @@ class ArticleComment {
     DateTime? createdAt,
     int? likes,
     bool? isLiked,
+    bool? canDelete,
   }) {
     return ArticleComment(
       id: id ?? this.id,
@@ -70,6 +77,7 @@ class ArticleComment {
       createdAt: createdAt ?? this.createdAt,
       likes: likes ?? this.likes,
       isLiked: isLiked ?? this.isLiked,
+      canDelete: canDelete ?? this.canDelete,
     );
   }
 }

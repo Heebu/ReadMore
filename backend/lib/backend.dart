@@ -13,4 +13,5 @@ export 'src/seo/page_renderer.dart';
 export 'src/seo/seo_service.dart';
 export 'src/storage/database_service.dart';
 export 'src/user/engagement_service.dart';
+export 'src/news/comment_filter.dart';
 export 'src/widgets/widget_service.dart';

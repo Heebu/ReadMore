@@ -3,6 +3,7 @@ import 'package:flartdart/flartdart.dart';
 import 'package:news_models/news_models.dart';
 import '../data/mock_data.dart';
 import '../data/services/news_service.dart';
+export '../data/services/api_news_service.dart' show WidgetLoadState;
 
 /// Central ViewModel managing all ReadMore state, business logic,
 /// collection updates, backend synchronization, and reactive notifications following MVVM.
@@ -11,8 +12,8 @@ class NewsAppViewModel extends ChangeNotifier {
 
   NewsAppViewModel({NewsService? service})
       : _service = service ?? ApiNewsService() {
-    _comments = _service.getComments('default');
-    _ads = _service.getSponsoredAds();
+    _comments = List.of(_service.getComments('default'));
+    _ads = List.of(_service.getSponsoredAds());
     _currentUser = null;
     _isAuthenticated = false;
     _initApiSync();
@@ -21,24 +22,66 @@ class NewsAppViewModel extends ChangeNotifier {
   bool get isBackendConnected =>
       _service is ApiNewsService && (_service).isBackendConnected;
 
+  /// True while fictional sample content (not real news) is on screen:
+  /// always for [MockNewsService], and for [ApiNewsService] only in sample
+  /// mode until the backend first answers.
+  bool get isShowingSampleData {
+    final service = _service;
+    if (service is ApiNewsService) return service.isShowingSampleData;
+    return service is MockNewsService;
+  }
+
+  /// True when the last sync could not reach the backend. Real stories that
+  /// were already loaded stay on screen; nothing is invented in their place.
+  bool get isOffline {
+    final service = _service;
+    return service is ApiNewsService && service.isOffline;
+  }
+
+  /// True until the first sync attempt finishes (initial loading state).
+  bool get isInitialLoading {
+    final service = _service;
+    return service is ApiNewsService && !service.hasCompletedSync;
+  }
+
+  bool _isRetrying = false;
+  bool get isRetrying => _isRetrying;
+
   void _initApiSync() {
     if (_service is! ApiNewsService) return;
     final api = _service;
 
     // 1. Sync public feeds, widgets, clusters, ads, comments, notifications
-    api.syncAllAsync(city: _selectedCity, interests: _userInterests).then((_) {
-      _ads = _service.getSponsoredAds();
-      final activeId = _activeReadingArticle?.id ?? 'default';
-      final sessionPosted = _comments
-          .where((c) => c.articleId == activeId && (c.id.startsWith('c-') || c.id.startsWith('cmt_')))
-          .toList();
-      _comments = _dedupeComments([...sessionPosted, ..._service.getComments(activeId)]);
-      _refreshUnreadBadge();
-      notifyListeners();
-    });
+    _syncFeeds(api);
 
     // 2. Restore existing JWT session if user previously signed in
     _bootstrapAuthSession(api);
+  }
+
+  Future<void> _syncFeeds(ApiNewsService api) async {
+    await api.syncAllAsync(city: _selectedCity, interests: _userInterests);
+    _ads = List.of(_service.getSponsoredAds());
+    final activeId = _activeReadingArticle?.id ?? 'default';
+    final sessionPosted = _comments
+        .where((c) => c.articleId == activeId && (c.id.startsWith('c-') || c.id.startsWith('cmt_')))
+        .toList();
+    _comments = _dedupeComments([...sessionPosted, ..._service.getComments(activeId)]);
+    _refreshUnreadBadge();
+    notifyListeners();
+  }
+
+  /// Retries reaching the backend after an offline state.
+  Future<void> retrySync() async {
+    final service = _service;
+    if (service is! ApiNewsService || _isRetrying) return;
+    _isRetrying = true;
+    notifyListeners();
+    await _syncFeeds(service);
+    if (_selectedMarketSector != 'All') {
+      await service.fetchMarketTickersAsync(sector: _selectedMarketSector);
+    }
+    _isRetrying = false;
+    notifyListeners();
   }
 
   Future<void> _bootstrapAuthSession(ApiNewsService api) async {
@@ -94,6 +137,11 @@ class NewsAppViewModel extends ChangeNotifier {
       api.fetchBookmarksAsync(),
       api.fetchReadLaterAsync(),
     ]);
+    // Per-reader read state for notifications now that we have a token.
+    api.fetchNotificationsAsync().then((_) {
+      _refreshUnreadBadge();
+      notifyListeners();
+    });
     final bookmarks = results[0];
     final readLater = results[1];
     if (bookmarks != null) {
@@ -117,7 +165,7 @@ class NewsAppViewModel extends ChangeNotifier {
     if (_service is ApiNewsService) {
       final api = _service;
       await api.refreshFeedsAsync();
-      _ads = _service.getSponsoredAds();
+      _ads = List.of(_service.getSponsoredAds());
       notifyListeners();
     }
   }
@@ -392,8 +440,13 @@ class NewsAppViewModel extends ChangeNotifier {
       }
     }
 
-    // Offline fallback
     _isAuthLoading = false;
+    if (!isShowingSampleData) {
+      _authError ??= _offlineAuthError;
+      notifyListeners();
+      return;
+    }
+    // Offline fallback (sample/demo mode only)
     _currentUser = WebMockData.mockUser.copyWith(
       displayName: 'Alex Rivera',
       email: 'alex.rivera@readmore.org',
@@ -442,8 +495,13 @@ class NewsAppViewModel extends ChangeNotifier {
       }
     }
 
-    // Offline fallback when backend is unreachable
     _isAuthLoading = false;
+    if (!isShowingSampleData) {
+      _authError ??= _offlineAuthError;
+      notifyListeners();
+      return;
+    }
+    // Offline fallback when backend is unreachable (sample/demo mode only)
     final name = email.contains('@') ? email.split('@').first : 'Reader';
     _currentUser = User(
       id: 'usr-${DateTime.now().millisecondsSinceEpoch}',
@@ -504,8 +562,13 @@ class NewsAppViewModel extends ChangeNotifier {
       }
     }
 
-    // Offline fallback
     _isAuthLoading = false;
+    if (!isShowingSampleData) {
+      _authError ??= _offlineAuthError;
+      notifyListeners();
+      return;
+    }
+    // Offline fallback (sample/demo mode only)
     _currentUser = User(
       id: 'usr-${DateTime.now().millisecondsSinceEpoch}',
       email: email.trim(),
@@ -521,6 +584,9 @@ class NewsAppViewModel extends ChangeNotifier {
     _showAuthModal = false;
     notifyListeners();
   }
+
+  static const String _offlineAuthError =
+      "Couldn't reach ReadMore right now. Check your connection and try again.";
 
   Future<bool> requestPasswordReset(String email) async {
     if (email.trim().isEmpty || !email.contains('@')) {
@@ -798,13 +864,62 @@ class NewsAppViewModel extends ChangeNotifier {
     }
   }
 
-  void publishNewAdCampaign(SponsoredAd ad) {
-    _ads.insert(0, ad);
-    _showAdPublisherModal = false;
-    notifyListeners();
-    if (_service is ApiNewsService) {
-      (_service).createAdCampaignAsync(ad);
+  bool _isPublishingAd = false;
+  bool get isPublishingAd => _isPublishingAd;
+  String? _adPublishMessage;
+  bool _adPublishIsError = false;
+  String? get adPublishMessage => _adPublishMessage;
+  bool get adPublishIsError => _adPublishIsError;
+
+  void clearAdPublishMessage() {
+    if (_adPublishMessage != null) {
+      _adPublishMessage = null;
+      notifyListeners();
     }
+  }
+
+  /// Submits a campaign (POST /api/ads, sign-in required). Returns true when
+  /// the server accepted it. A `pending_review` campaign is not shown until a
+  /// moderator approves it.
+  Future<bool> publishNewAdCampaign(SponsoredAd ad) async {
+    final service = _service;
+    if (service is! ApiNewsService) {
+      // Sample/test service: local preview only.
+      _ads.insert(0, ad);
+      _showAdPublisherModal = false;
+      notifyListeners();
+      return true;
+    }
+    if (!isAuthenticated) {
+      openAuthModal(tab: 'signin');
+      return false;
+    }
+    _isPublishingAd = true;
+    _adPublishMessage = null;
+    notifyListeners();
+    final result = await service.createAdCampaignAsync(ad);
+    _isPublishingAd = false;
+    if (result.needsSignIn) {
+      _adPublishMessage = null;
+      openAuthModal(tab: 'signin');
+      return false;
+    }
+    if (!result.ok) {
+      _adPublishIsError = true;
+      _adPublishMessage = result.userMessage;
+      notifyListeners();
+      return false;
+    }
+    _adPublishIsError = false;
+    if (result.data == 'pending_review') {
+      _adPublishMessage = 'Submitted for review — it will go live once approved.';
+    } else {
+      _adPublishMessage = 'Campaign is live.';
+      _ads = List.of(service.getSponsoredAds());
+      _showAdPublisherModal = false;
+    }
+    notifyListeners();
+    return true;
   }
 
   // ==========================================
@@ -857,8 +972,10 @@ class NewsAppViewModel extends ChangeNotifier {
   bool get showAuthModal => _showAuthModal;
   String get authModalTab => _authModalTab;
 
-  void openAuthModal({String tab = 'signin'}) {
-    _closeActiveOverlays(keepAuth: true);
+  /// Opens the sign-in modal. [keepReader] leaves an open article underneath
+  /// so the reader returns to it after signing in (e.g. to comment).
+  void openAuthModal({String tab = 'signin', bool keepReader = false}) {
+    _closeActiveOverlays(keepAuth: true, keepReader: keepReader);
     _authModalTab = tab;
     _authError = null;
     _authSuccessMessage = null;
@@ -894,6 +1011,7 @@ class NewsAppViewModel extends ChangeNotifier {
 
   void openAdPublisherModal() {
     _closeActiveOverlays(keepAdPublisher: true);
+    _adPublishMessage = null;
     _showAdPublisherModal = true;
     notifyListeners();
   }
@@ -1090,6 +1208,7 @@ class NewsAppViewModel extends ChangeNotifier {
     }
     _readingHistoryIds.remove(article.id);
     _readingHistoryIds.insert(0, article.id);
+    _setCommentStatus(null);
     _comments = _dedupeComments(_service.getComments(article.id));
     notifyListeners();
 
@@ -1127,8 +1246,8 @@ class NewsAppViewModel extends ChangeNotifier {
       ...trendingArticles,
       ...personalizedArticles,
       ...localArticles,
-      fullCoverageCluster.primaryArticle,
-      ...fullCoverageCluster.alternativePerspectives,
+      if (fullCoverageCluster != null) fullCoverageCluster!.primaryArticle,
+      ...?fullCoverageCluster?.alternativePerspectives,
     ];
     for (final a in candidates) {
       if (a.id == articleId) {
@@ -1216,9 +1335,39 @@ class NewsAppViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  String? _commentStatusMessage;
+  bool _commentStatusIsError = false;
+  bool _isPostingComment = false;
+
+  /// Feedback shown under the comment box (spam rejection, rate limit,
+  /// report acknowledgement, ...).
+  String? get commentStatusMessage => _commentStatusMessage;
+  bool get commentStatusIsError => _commentStatusIsError;
+  bool get isPostingComment => _isPostingComment;
+
+  void _setCommentStatus(String? message, {bool isError = false}) {
+    _commentStatusMessage = message;
+    _commentStatusIsError = isError;
+  }
+
+  /// Guests must sign in to post, like, delete or report comments.
+  void _promptSignInForComments() {
+    _setCommentStatus(null);
+    openAuthModal(tab: 'signin', keepReader: true);
+  }
+
+  void openSignInForComments() => _promptSignInForComments();
+
+  bool get _isLiveService => _service is ApiNewsService;
+
   void addComment(String text) {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
+    if (_isLiveService && !isAuthenticated) {
+      _newCommentDraft = trimmed;
+      _promptSignInForComments();
+      return;
+    }
     final articleId = _activeReadingArticle?.id ?? 'default';
     final authorName = isAuthenticated && _currentUser != null
         ? _currentUser!.displayName
@@ -1235,37 +1384,133 @@ class NewsAppViewModel extends ChangeNotifier {
       timeAgo: 'Just now',
     );
     _comments = _dedupeComments([localComment, ..._comments]);
+    _setCommentStatus(null);
     notifyListeners();
 
-    if (_service is ApiNewsService) {
-      (_service)
-          .postCommentAsync(
+    final service = _service;
+    if (service is ApiNewsService) {
+      _isPostingComment = true;
+      service
+          .submitCommentAsync(
             articleId,
             author: authorName,
             avatarUrl: avatar,
             text: trimmed,
           )
-          .then((saved) {
-        if (saved != null && (_activeReadingArticle?.id ?? 'default') == articleId) {
-          final updated = _comments.map((c) => c.id == localComment.id ? saved : c).toList();
-          _comments = _dedupeComments(updated);
+          .then((result) {
+        _isPostingComment = false;
+        final stillOpen = (_activeReadingArticle?.id ?? 'default') == articleId;
+        final saved = result.data;
+        if (result.ok && saved != null) {
+          if (stillOpen) {
+            final updated = _comments.map((c) => c.id == localComment.id ? saved : c).toList();
+            _comments = _dedupeComments(updated);
+          }
           notifyListeners();
+          return;
         }
+        if (service.isShowingSampleData && (result.isNetworkError || result.needsSignIn)) {
+          // Offline demo/sample mode: keep the comment on this device only.
+          _setCommentStatus('Sample mode: this comment is only stored on this device.');
+          notifyListeners();
+          return;
+        }
+        // Rejected: take the optimistic comment back out and restore the draft.
+        _comments = _comments.where((c) => c.id != localComment.id).toList();
+        if (stillOpen && _newCommentDraft.isEmpty) _newCommentDraft = trimmed;
+        if (result.needsSignIn) {
+          _promptSignInForComments();
+          return;
+        }
+        _setCommentStatus(result.userMessage, isError: true);
+        notifyListeners();
       });
     }
   }
 
   void toggleCommentLike(String commentId) {
+    if (_isLiveService && !isAuthenticated) {
+      _promptSignInForComments();
+      return;
+    }
     final idx = _comments.indexWhere((c) => c.id == commentId);
-    if (idx != -1) {
-      final c = _comments[idx];
+    void flip() {
+      final i = _comments.indexWhere((c) => c.id == commentId);
+      if (i == -1) return;
+      final c = _comments[i];
       c.isLiked = !c.isLiked;
       c.likes += c.isLiked ? 1 : -1;
+    }
+
+    if (idx != -1) {
+      flip();
       notifyListeners();
     }
-    if (_service is ApiNewsService) {
-      (_service).toggleCommentLikeAsync(commentId);
+    final service = _service;
+    if (service is ApiNewsService) {
+      service.likeCommentAsync(commentId).then((result) {
+        if (result.ok) return;
+        if (idx != -1) flip();
+        if (result.needsSignIn) {
+          _promptSignInForComments();
+          return;
+        }
+        _setCommentStatus(result.userMessage, isError: true);
+        notifyListeners();
+      });
     }
+  }
+
+  /// Deletes a comment the reader is allowed to remove ([ArticleComment.canDelete]).
+  Future<void> deleteComment(String commentId) async {
+    final service = _service;
+    if (service is! ApiNewsService) {
+      _comments = _comments.where((c) => c.id != commentId).toList();
+      notifyListeners();
+      return;
+    }
+    if (!isAuthenticated) {
+      _promptSignInForComments();
+      return;
+    }
+    final result = await service.deleteCommentAsync(commentId);
+    if (result.ok) {
+      _comments = _comments.where((c) => c.id != commentId).toList();
+      _setCommentStatus('Comment deleted.');
+    } else if (result.needsSignIn) {
+      _promptSignInForComments();
+      return;
+    } else {
+      _setCommentStatus(result.userMessage, isError: true);
+    }
+    notifyListeners();
+  }
+
+  /// Reports another reader's comment. [reason] is `spam`, `abuse` or `other`.
+  Future<void> reportComment(String commentId, {String reason = 'other'}) async {
+    final service = _service;
+    if (service is! ApiNewsService) {
+      _setCommentStatus('Thanks, our moderators will review this comment.');
+      notifyListeners();
+      return;
+    }
+    if (!isAuthenticated) {
+      _promptSignInForComments();
+      return;
+    }
+    final result = await service.reportCommentAsync(commentId, reason: reason);
+    if (result.ok) {
+      if (result.data == true) {
+        _comments = _comments.where((c) => c.id != commentId).toList();
+      }
+      _setCommentStatus(result.message ?? 'Thanks, our moderators will review this comment.');
+    } else if (result.needsSignIn) {
+      _promptSignInForComments();
+      return;
+    } else {
+      _setCommentStatus(result.userMessage, isError: true);
+    }
+    notifyListeners();
   }
 
   // ==========================================
@@ -1316,21 +1561,45 @@ class NewsAppViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Notification ids a guest has read on this device (guests have no
+  /// server-side read state).
+  final Set<String> _locallyReadNotificationIds = {};
+
   void toggleNotificationsModal() {
     final willOpen = !_showNotificationsModal;
     if (willOpen) {
       _closeActiveOverlays(keepNotifications: true);
       _showNotificationsModal = true;
       _hasUnreadNotifications = false;
-      if (_service is ApiNewsService) {
-        final api = _service;
-        for (final n in api.getNotifications().where((n) => !n.isRead)) {
-          api.markNotificationReadAsync(n.id);
-        }
-      }
     } else {
       _showNotificationsModal = false;
     }
+    notifyListeners();
+  }
+
+  bool get hasAnyUnreadNotification => notifications.any((n) => !n.isRead);
+
+  /// Marks one notification read: on the server for signed-in readers,
+  /// locally for guests.
+  void markNotificationRead(String id) {
+    _locallyReadNotificationIds.add(id);
+    final service = _service;
+    if (service is ApiNewsService && isAuthenticated) {
+      service.markNotificationReadAsync(id);
+    }
+    _refreshUnreadBadge();
+    notifyListeners();
+  }
+
+  /// "Mark all read": POST /api/notifications {"all": true} for signed-in
+  /// readers; guests keep local-only read state.
+  void markAllNotificationsRead() {
+    _locallyReadNotificationIds.addAll(notifications.map((n) => n.id));
+    final service = _service;
+    if (service is ApiNewsService && isAuthenticated) {
+      service.markAllNotificationsReadAsync();
+    }
+    _hasUnreadNotifications = false;
     notifyListeners();
   }
 
@@ -1484,11 +1753,56 @@ class NewsAppViewModel extends ChangeNotifier {
   // ==========================================
   // COMPUTED / FILTERED DOMAIN GETTERS
   // ==========================================
-  WeatherSnapshot get currentWeather => _service.getWeather(_selectedCity);
+  /// Real weather for the selected city, or null while loading / unavailable
+  /// (see [weatherState]). Never a made-up default.
+  WeatherSnapshot? get currentWeather => _service.getWeather(_selectedCity);
+
+  WidgetLoadState get weatherState {
+    final service = _service;
+    if (service is ApiNewsService) return service.weatherStateFor(_selectedCity);
+    return currentWeather == null ? WidgetLoadState.unavailable : WidgetLoadState.ready;
+  }
+
+  /// e.g. "Weather: Open-Meteo" (or a sample-data label in sample mode).
+  String? get weatherAttribution {
+    final service = _service;
+    if (service is ApiNewsService) return service.weatherAttributionFor(_selectedCity)?.label;
+    return service is MockNewsService ? 'Sample weather — not real data' : null;
+  }
+
   List<MarketTickerItem> get marketTickers => _service.getMarketTickers(sector: _selectedMarketSector);
+
+  /// All-sector quotes (utility ribbon / sidebar), independent of the
+  /// Markets screen's sector filter.
+  List<MarketTickerItem> get allMarketTickers => _service.getMarketTickers(sector: 'All');
+
+  WidgetLoadState marketsStateFor(String? sector) {
+    final service = _service;
+    if (service is ApiNewsService) return service.marketsStateFor(sector);
+    return WidgetLoadState.ready;
+  }
+
+  WidgetLoadState get marketsState => marketsStateFor(_selectedMarketSector);
+
+  /// e.g. "Market data: CoinGecko, Frankfurter · delayed".
+  String? marketsAttributionFor(String? sector) {
+    final service = _service;
+    if (service is ApiNewsService) return service.marketsAttributionFor(sector)?.label;
+    return service is MockNewsService ? 'Sample prices — not real market data' : null;
+  }
+
+  String? get marketsAttribution => marketsAttributionFor(_selectedMarketSector);
+
+  /// Trending topics drawn from real stories; may be empty (hide the section).
   List<String> get trendingTags => _service.getTrendingTags();
-  List<AppNotification> get notifications => _service.getNotifications();
-  StoryCluster get fullCoverageCluster => _service.getFullCoverageCluster();
+
+  List<AppNotification> get notifications => _service
+      .getNotifications()
+      .map((n) => !n.isRead && _locallyReadNotificationIds.contains(n.id) ? n.copyWith(isRead: true) : n)
+      .toList();
+
+  /// Null when no real story cluster is available.
+  StoryCluster? get fullCoverageCluster => _service.getFullCoverageCluster();
   List<TimelineEvent> get clusterTimeline => _service.getClusterTimeline();
   List<String> get availableInterests => _service.getAvailableInterests();
   List<String> get allAvailableInterests => availableInterests;

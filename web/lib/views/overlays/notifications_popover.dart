@@ -104,6 +104,20 @@ class _NotificationsPopoverState extends State<NotificationsPopover> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           const FDText('Notifications', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                          if (vm.hasAnyUnreadNotification)
+                            FDGestureDetector(
+                              key: const ValueKey('notifications-mark-all-read-btn'),
+                              onTap: () => vm.markAllNotificationsRead(),
+                              child: const FDText(
+                                'Mark all read',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primaryBlueLight,
+                                  decoration: TextDecoration.underline,
+                                ),
+                              ),
+                            ),
                           FDGestureDetector(
                             key: const ValueKey('notifications-close-btn'),
                             onTap: () => vm.closeNotificationsModal(),
@@ -118,11 +132,17 @@ class _NotificationsPopoverState extends State<NotificationsPopover> {
                       ),
                       const FDSizedBox(height: 12),
 
+                      if (vm.notifications.isEmpty)
+                        const FDText(
+                          'No notifications yet.',
+                          style: TextStyle(fontSize: 12, color: FlartColors.grey, fontStyle: FontStyle.italic),
+                        ),
                       FDColumn(
                         children: vm.notifications.map((n) {
                           return FDGestureDetector(
                             key: ValueKey('notif-${n.id}'),
                             onTap: () {
+                              vm.markNotificationRead(n.id);
                               vm.closeNotificationsModal();
                               vm.openArticleById(n.articleId);
                             },
@@ -155,7 +175,13 @@ class _NotificationsPopoverState extends State<NotificationsPopover> {
                                     ],
                                   ),
                                   const FDSizedBox(height: 6),
-                                  FDText(n.title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                  FDText(
+                                    n.isRead ? n.title : '● ${n.title}',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: n.isRead ? FontWeight.w500 : FontWeight.w800,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),

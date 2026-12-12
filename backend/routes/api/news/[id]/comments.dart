@@ -5,11 +5,12 @@ import 'package:news_models/news_models.dart';
 const _maxCommentLength = 2000;
 
 Future<Response> onRequest(RequestContext context, String id) async {
-  final repo = context.read<AppContainer>().newsRepository;
+  final container = context.read<AppContainer>();
+  final repo = container.newsRepository;
 
   if (context.request.method == HttpMethod.get) {
     final user = context.read<User?>();
-    final comments = repo.getComments(id, viewerId: user?.id);
+    final comments = repo.getComments(id, viewerId: user?.id, viewerIsModerator: user?.role == 'admin');
     return Response.json(
       body: {
         'articleId': id,
@@ -31,12 +32,14 @@ Future<Response> onRequest(RequestContext context, String id) async {
     if (text.length > _maxCommentLength) {
       throw ApiException(400, 'Comments are limited to $_maxCommentLength characters.');
     }
+    final rejected = container.commentFilter.check(text, previousText: repo.lastCommentTextBy(user.id));
+    if (rejected != null) throw ApiException(422, rejected);
 
     final comment = repo.addComment(
       id,
       author: user.displayName,
-      avatarUrl: user.avatarUrl ??
-          'https://ui-avatars.com/api/?background=111111&color=ffffff&name=${Uri.encodeComponent(user.displayName)}',
+      // Empty means "show initials"; no third-party avatar service is called.
+      avatarUrl: user.avatarUrl ?? '',
       text: text,
       userId: user.id,
     );

@@ -1,10 +1,13 @@
 import 'package:flartdart/flartdart.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../../../core/widgets/filter_chip_pill.dart';
+import '../../../core/widgets/live_data_status.dart';
 import '../../../core/widgets/ranked_article_tile.dart';
 import '../../../viewmodels/news_app_viewmodel.dart';
 
 /// Sidebar Widget: Local Weather Snapshot with 3-day outlook in broadsheet styling.
+/// Shows real weather only: a loading note, then the live reading with its
+/// attribution, or an "unavailable" note. Never a made-up default.
 class WeatherSidebarWidget extends StatelessWidget {
   final NewsAppViewModel vm;
 
@@ -13,6 +16,7 @@ class WeatherSidebarWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final weather = vm.currentWeather;
+    final state = vm.weatherState;
 
     return FDContainer(
       decoration: BoxDecoration(
@@ -59,6 +63,15 @@ class WeatherSidebarWidget extends StatelessWidget {
             ],
           ),
           const FDSizedBox(height: 14),
+          if (weather == null)
+            LiveDataNote(
+              text: state == WidgetLoadState.loading
+                  ? 'Loading weather for ${vm.selectedCity}…'
+                  : 'Weather unavailable for ${vm.selectedCity} right now.',
+              isDarkMode: vm.isDarkMode,
+              italic: true,
+            )
+          else ...[
           FDRow(
             children: [
               const FDText('🌤️', style: TextStyle(fontSize: 32)),
@@ -88,20 +101,37 @@ class WeatherSidebarWidget extends StatelessWidget {
               ),
             ],
           ),
-          const FDSizedBox(height: 12),
-          FDDivider(color: vm.isDarkMode ? const FlartColor('#2A2B35') : const FlartColor('#E2DED2')),
-          const FDSizedBox(height: 10),
-          FDRow(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: weather.forecast.map((f) {
-              return _buildForecastDay(
-                f.day,
-                f.iconCode,
-                '${f.temperatureC.toInt()}°C',
-                vm.isDarkMode,
-              );
-            }).toList(),
-          ),
+          if (weather.stationCode.isNotEmpty || weather.airQualityIndex > 0) ...[
+            const FDSizedBox(height: 6),
+            LiveDataNote(
+              text: [
+                if (weather.stationCode.isNotEmpty) 'Station ${weather.stationCode}',
+                if (weather.airQualityIndex > 0) 'AQI ${weather.airQualityIndex}',
+              ].join(' · '),
+              isDarkMode: vm.isDarkMode,
+            ),
+          ],
+          if (weather.forecast.isNotEmpty) ...[
+            const FDSizedBox(height: 12),
+            FDDivider(color: vm.isDarkMode ? const FlartColor('#2A2B35') : const FlartColor('#E2DED2')),
+            const FDSizedBox(height: 10),
+            FDRow(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: weather.forecast.map((f) {
+                return _buildForecastDay(
+                  f.day,
+                  f.iconCode,
+                  '${f.temperatureC.toInt()}°C',
+                  vm.isDarkMode,
+                );
+              }).toList(),
+            ),
+          ],
+          if (vm.weatherAttribution != null) ...[
+            const FDSizedBox(height: 10),
+            LiveDataNote(text: vm.weatherAttribution!, isDarkMode: vm.isDarkMode),
+          ],
+          ],
         ],
       ),
     );
@@ -144,6 +174,9 @@ class MarketWatchSidebarWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tickers = vm.allMarketTickers;
+    final state = vm.marketsStateFor('All');
+    final attribution = vm.marketsAttributionFor('All');
     return FDContainer(
       decoration: BoxDecoration(
         color: vm.isDarkMode ? const FlartColor('#15161C') : const FlartColor('#FFFFFF'),
@@ -181,7 +214,7 @@ class MarketWatchSidebarWidget extends StatelessWidget {
                   borderRadius: BorderRadius.circular(2),
                 ),
                 child: FDText(
-                  'LIVE TICKER',
+                  vm.isShowingSampleData ? 'SAMPLE' : 'DELAYED QUOTES',
                   style: TextStyle(
                     fontSize: 9,
                     fontFamily: 'Space Grotesk',
@@ -194,8 +227,16 @@ class MarketWatchSidebarWidget extends StatelessWidget {
             ],
           ),
           const FDSizedBox(height: 12),
+          if (tickers.isEmpty)
+            LiveDataNote(
+              text: state == WidgetLoadState.loading
+                  ? 'Loading market data…'
+                  : 'Market data unavailable right now.',
+              isDarkMode: vm.isDarkMode,
+              italic: true,
+            ),
           FDColumn(
-            children: vm.marketTickers.take(4).map((m) {
+            children: tickers.take(4).map((m) {
               return FDContainer(
                 margin: const EdgeInsets.only(bottom: 8),
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
@@ -268,6 +309,10 @@ class MarketWatchSidebarWidget extends StatelessWidget {
               );
             }).toList(),
           ),
+          if (tickers.isNotEmpty && attribution != null) ...[
+            const FDSizedBox(height: 4),
+            LiveDataNote(text: attribution, isDarkMode: vm.isDarkMode),
+          ],
         ],
       ),
     );
@@ -282,6 +327,8 @@ class TrendingTopicsSidebarWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Topics come from real stories; hide the section when there are none.
+    if (vm.trendingTags.isEmpty) return const FDSizedBox(height: 0);
     return FDContainer(
       decoration: BoxDecoration(
         color: vm.isDarkMode ? const FlartColor('#15161C') : const FlartColor('#FFFFFF'),

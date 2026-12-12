@@ -1,5 +1,6 @@
 import 'package:backend/src/auth/auth_service.dart';
 import 'package:backend/src/config/app_config.dart';
+import 'package:backend/src/news/comment_filter.dart';
 import 'package:backend/src/news/news_repository.dart';
 import 'package:backend/src/news/recommendation_engine.dart';
 import 'package:backend/src/news/rss_parser.dart';
@@ -21,6 +22,7 @@ class AppContainer {
     required this.widgetService,
     required this.seoService,
     required this.pageRenderer,
+    required this.commentFilter,
   });
 
   /// Builds the container. Configuration comes from the environment unless
@@ -29,6 +31,7 @@ class AppContainer {
     AppConfig? config,
     DatabaseService? db,
     bool startPolling = true,
+    WidgetService? widgetService,
   }) {
     if (_instance != null && config == null && db == null) return _instance!;
 
@@ -86,9 +89,10 @@ class AppContainer {
       newsRepository: newsRepository,
       engagementService: engagementService,
       recommendationEngine: recommendationEngine,
-      widgetService: WidgetService(),
+      widgetService: widgetService ?? WidgetService(finnhubApiKey: cfg.finnhubApiKey),
       seoService: seoService,
       pageRenderer: PageRenderer(seo: seoService, newsRepo: newsRepository, config: cfg),
+      commentFilter: CommentFilter(blocklist: cfg.commentBlocklist),
     );
   }
 
@@ -103,6 +107,7 @@ class AppContainer {
   final WidgetService widgetService;
   final SeoService seoService;
   final PageRenderer pageRenderer;
+  final CommentFilter commentFilter;
 
   static AppContainer get instance => _instance ?? AppContainer.create();
 

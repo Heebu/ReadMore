@@ -1,21 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:news_models/news_models.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
+import '../../data/services/news_repository.dart';
 
-/// Broadsheet Meteorological Bureau widget displaying live city weather and 3-day outlook.
+/// Broadsheet Meteorological Bureau widget displaying live city weather and
+/// 3-day outlook. Shows a loading or "unavailable" state instead of ever
+/// inventing weather, plus a provider credit line.
 class WeatherBureauCard extends StatelessWidget {
-  final WeatherSnapshot weather;
+  final WeatherReport? report;
+  final bool isLoading;
+  final String city;
   final bool isDark;
   final VoidCallback? onTapChangeCity;
 
   const WeatherBureauCard({
-    required this.weather,
+    required this.report,
+    required this.city,
     required this.isDark,
+    this.isLoading = false,
     this.onTapChangeCity,
     super.key,
   });
+
+  static String attributionFor(WeatherReport report) => report.isSample
+      ? 'Sample weather — not a real forecast'
+      : 'Weather: ${report.source}';
 
   String _iconForCode(String code) {
     final normalized = code.toLowerCase();
@@ -29,6 +39,8 @@ class WeatherBureauCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final ink = AppColors.ink(isDark);
     final subInk = AppColors.inkSecondary(isDark);
+    final weather = report?.weather;
+    final station = weather?.stationCode.trim() ?? '';
 
     return Container(
       padding: EdgeInsets.all(14.w),
@@ -47,7 +59,9 @@ class WeatherBureauCard extends StatelessWidget {
             runSpacing: 4.h,
             children: [
               Text(
-                'WEATHER BUREAU • ${weather.stationCode}',
+                station.isNotEmpty
+                    ? 'WEATHER BUREAU • $station'
+                    : 'WEATHER BUREAU',
                 style: AppTypography.deskLabel(
                   fontSize: 9.5.sp.clamp(9, 11),
                   color: AppColors.textMuted,
@@ -68,6 +82,17 @@ class WeatherBureauCard extends StatelessWidget {
             ],
           ),
           SizedBox(height: 10.h),
+          if (weather == null)
+            Text(
+              isLoading
+                  ? 'Loading weather for $city…'
+                  : 'Weather unavailable for $city right now.',
+              style: AppTypography.uiSans(
+                fontSize: 12.sp.clamp(11, 14),
+                color: subInk,
+              ),
+            )
+          else ...[
           Row(
             children: [
               Text(
@@ -87,7 +112,8 @@ class WeatherBureauCard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      '${weather.condition} · Humidity ${weather.humidity}% · Wind ${weather.windSpeedKmh.toStringAsFixed(0)} km/h',
+                      '${weather.condition} · Humidity ${weather.humidity}% · Wind ${weather.windSpeedKmh.toStringAsFixed(0)} km/h'
+                      '${weather.airQualityIndex > 0 ? ' · AQI ${weather.airQualityIndex}' : ''}',
                       style: AppTypography.uiSans(
                         fontSize: 11.sp.clamp(10, 13),
                         color: subInk,
@@ -137,6 +163,15 @@ class WeatherBureauCard extends StatelessWidget {
                 );
               }).toList(),
             ),
+          ],
+          SizedBox(height: 8.h),
+          Text(
+            attributionFor(report!),
+            style: AppTypography.uiSans(
+              fontSize: 9.5.sp.clamp(9, 11),
+              color: AppColors.textMuted,
+            ),
+          ),
           ],
         ],
       ),

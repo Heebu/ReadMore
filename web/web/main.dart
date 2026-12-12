@@ -4,6 +4,7 @@ import 'package:read_more_web/core/widgets/app_footer.dart';
 import 'package:read_more_web/core/widgets/app_header.dart';
 import 'package:read_more_web/core/widgets/breaking_ticker.dart';
 import 'package:read_more_web/core/widgets/centered_shell.dart';
+import 'package:read_more_web/core/widgets/live_data_status.dart';
 import 'package:read_more_web/core/widgets/primary_nav_ribbon.dart';
 import 'package:read_more_web/core/widgets/utility_ribbon.dart';
 import 'package:read_more_web/viewmodels/news_app_viewmodel.dart';
@@ -96,6 +97,9 @@ class _ReadMoreAppState extends State<ReadMoreApp> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     cssStyle: const {'width': '100%', 'min-width': '0', 'max-width': '100%'},
                     children: [
+                      // 0. Honesty banner: sample content label / offline + Retry
+                      FeedStatusBanner(vm: vm, isMobile: isMobile),
+
                       // 1. MSN-Style Utility Ribbon
                       UtilityRibbon(vm: vm, isMobile: isMobile, isTablet: isTablet),
 

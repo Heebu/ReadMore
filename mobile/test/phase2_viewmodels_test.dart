@@ -110,6 +110,7 @@ ApiNewsRepository _buildMockRepo(TokenStorageService storage) {
     baseUrl: 'http://localhost:8085/api',
     client: client,
     storage: storage,
+    useSampleData: true,
   );
 }
 

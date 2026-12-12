@@ -141,3 +141,51 @@ class _SparklinePainter extends CustomPainter {
   bool shouldRepaint(covariant _SparklinePainter oldDelegate) =>
       oldDelegate.points != points || oldDelegate.color != color;
 }
+
+/// Loading / unavailable / attribution line for market quotes. Never shows
+/// invented prices: when [hasQuotes] is false it says so instead.
+class MarketDataStatus extends StatelessWidget {
+  final bool hasQuotes;
+  final bool isLoading;
+  final String? attribution;
+  final bool isDark;
+
+  const MarketDataStatus({
+    required this.hasQuotes,
+    required this.isLoading,
+    required this.attribution,
+    required this.isDark,
+    super.key,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (!hasQuotes) {
+      return Container(
+        padding: EdgeInsets.all(12.w),
+        decoration: BoxDecoration(
+          color: AppColors.paper(isDark),
+          border: Border.all(color: AppColors.rule(isDark)),
+          borderRadius: BorderRadius.circular(2.r),
+        ),
+        child: Text(
+          isLoading
+              ? 'Loading market data…'
+              : 'Market data unavailable right now.',
+          style: AppTypography.uiSans(
+            fontSize: 12.sp.clamp(11, 14),
+            color: AppColors.inkSecondary(isDark),
+          ),
+        ),
+      );
+    }
+    if (attribution == null) return const SizedBox.shrink();
+    return Text(
+      attribution!,
+      style: AppTypography.uiSans(
+        fontSize: 9.5.sp.clamp(9, 11),
+        color: AppColors.textMuted,
+      ),
+    );
+  }
+}

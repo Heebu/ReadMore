@@ -27,6 +27,7 @@ import '../screens/explore_screen.dart';
 import '../screens/front_page_screen.dart';
 import '../screens/markets_screen.dart';
 import '../screens/subscriber_desk_screen.dart';
+import '../widgets/feed_status_banner.dart';
 import '../widgets/masthead_header.dart';
 import '../widgets/sticky_audio_bar.dart';
 
@@ -65,6 +66,9 @@ class _MainShellState extends State<MainShell> {
     'THE ARCHIVE',
   ];
 
+  AuthViewModel? _authVm;
+  bool? _wasSignedIn;
+
   @override
   void initState() {
     super.initState();
@@ -72,7 +76,23 @@ class _MainShellState extends State<MainShell> {
       _wireDeepLinksAndNotifications();
       context.read<AdsViewModel>().syncAds();
       context.read<NotificationsViewModel>().syncNotifications();
+      _authVm = context.read<AuthViewModel>()..addListener(_onAuthChanged);
+      _wasSignedIn = _authVm!.isAuthenticated;
     });
+  }
+
+  /// Re-sync per-reader notification read state when the reader signs in/out.
+  void _onAuthChanged() {
+    final signedIn = _authVm?.isAuthenticated ?? false;
+    if (_wasSignedIn == signedIn || !mounted) return;
+    _wasSignedIn = signedIn;
+    context.read<NotificationsViewModel>().syncNotifications();
+  }
+
+  @override
+  void dispose() {
+    _authVm?.removeListener(_onAuthChanged);
+    super.dispose();
   }
 
   void _wireDeepLinksAndNotifications() {
@@ -271,6 +291,7 @@ class _MainShellState extends State<MainShell> {
               ),
             ),
             Divider(color: AppColors.rule(isDark)),
+            const FeedStatusBanner(),
 
             Expanded(
               child: isTablet

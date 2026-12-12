@@ -187,14 +187,21 @@ class NewsRepository {
   }
 
   /// Refreshes all feeds concurrently from external RSS feeds
+  /// When the last ingestion finished, and how many feeds answered.
+  DateTime? lastIngestAt;
+  int lastIngestFeedsOk = 0;
+
   Future<int> refreshAllFeeds() async {
     if (_isIngesting) return 0;
     _isIngesting = true;
+    var okFeeds = 0;
     try {
       final results = await Future.wait(
         FeedCatalog.feeds.map((feed) async {
           try {
-            return await _parser.fetchFeed(feed);
+            final items = await _parser.fetchFeed(feed);
+            if (items.isNotEmpty) okFeeds++;
+            return items;
           } catch (e) {
             stderr.writeln('[feeds] ${feed.id}: ingest failed: $e');
             return const <Article>[];
@@ -206,6 +213,8 @@ class NewsRepository {
       if (newCount > 0 || pruned > 0) {
         stdout.writeln('[feeds] ingested $newCount new articles, pruned $pruned, stored ${_articles.length}');
       }
+      lastIngestAt = DateTime.now().toUtc();
+      lastIngestFeedsOk = okFeeds;
       return newCount;
     } finally {
       _isIngesting = false;
@@ -439,12 +448,13 @@ class NewsRepository {
         .toList();
 
     var matches = _articles.values.where((a) {
-      final titleLower = a.title.toLowerCase();
-      final summaryLower = a.summary.toLowerCase();
-      final catLower = _categorySearchTerms(a.category);
-      final subLower = (a.subcategory ?? '').toLowerCase();
-      final sourceLower = a.source.name.toLowerCase();
-      final tagsLower = a.tags.map((t) => t.toLowerCase()).toList();
+      final doc = _searchDocs[a] ??= _SearchDoc.of(a, _categorySearchTerms(a.category));
+      final titleLower = doc.title;
+      final summaryLower = doc.summary;
+      final catLower = doc.category;
+      final subLower = doc.subcategory;
+      final sourceLower = doc.source;
+      final tagsLower = doc.tags;
 
       var matchesQuery = titleLower.contains(q) ||
           summaryLower.contains(q) ||
@@ -454,17 +464,13 @@ class NewsRepository {
           sourceLower.contains(q);
 
       if (!matchesQuery && qCompact.length >= 3) {
-        final combinedCompact = '${a.title} ${a.summary} $catLower ${a.subcategory ?? ''} ${a.tags.join(' ')}'
-            .toLowerCase()
-            .replaceAll(RegExp(r'[^a-z0-9]'), '');
-        if (combinedCompact.contains(qCompact)) {
+        if (doc.compact.contains(qCompact)) {
           matchesQuery = true;
         }
       }
 
       if (!matchesQuery && tokens.length > 1) {
-        final haystack = '$titleLower $summaryLower $catLower $subLower ${tagsLower.join(' ')} $sourceLower';
-        matchesQuery = tokens.every((tok) => haystack.contains(tok));
+        matchesQuery = tokens.every((tok) => doc.haystack.contains(tok));
       }
 
       if (!matchesQuery) return false;
@@ -523,6 +529,10 @@ class NewsRepository {
         return c;
     }
   }
+
+  /// Lower-cased search text, computed once per article object (a changed
+  /// article is a new object, so the cache never goes stale).
+  final Expando<_SearchDoc> _searchDocs = Expando('search');
 
   List<Article> search(String query, {int limit = 20}) {
     return searchWithTotal(query, limit: limit).articles;
@@ -658,19 +668,40 @@ class NewsRepository {
   // COMMENTS MANAGEMENT
   // ==========================================
 
-  /// Comments for an article. `isLiked` reflects [viewerId]'s own like.
-  List<ArticleComment> getComments(String articleId, {String? viewerId}) {
-    final resolvedId = _legacyIdAliases[articleId] ?? articleId;
+  /// Readers needed to hide a comment automatically, pending moderator review.
+  static const reportsToHide = 3;
+
+  /// Owner and moderation state per comment id (memory mirror of the DB).
+  final Map<String, ({String? userId, bool hidden})> _commentMeta = {};
+  final Map<String, Set<String>> _memoryReports = {};
+
+  List<ArticleComment> _loadComments(String resolvedId) {
     var list = _comments[resolvedId];
     if (list == null && _db != null) {
       final fromDb = _db.getComments(resolvedId);
+      _commentMeta.addAll(_db.getCommentMeta(resolvedId));
       if (fromDb.isNotEmpty) list = _comments[resolvedId] = fromDb;
     }
-    final source = list ?? const <ArticleComment>[];
+    return list ?? <ArticleComment>[];
+  }
+
+  /// Visible comments for an article. `isLiked` and `canDelete` are worked
+  /// out for [viewerId]; moderators ([viewerIsModerator]) may delete any.
+  List<ArticleComment> getComments(String articleId, {String? viewerId, bool viewerIsModerator = false}) {
+    final resolvedId = _legacyIdAliases[articleId] ?? articleId;
+    final source = _loadComments(resolvedId).where((c) => _commentMeta[c.id]?.hidden != true).toList();
     final liked = (viewerId != null && _db != null)
         ? _db.getLikedCommentIds(viewerId, source.map((c) => c.id))
-        : const <String>{};
-    return [for (final c in source) c.copyWith(isLiked: liked.contains(c.id))];
+        : (viewerId == null
+            ? const <String>{}
+            : {for (final c in source) if (_memoryLikes[c.id]?.contains(viewerId) ?? false) c.id});
+    return [
+      for (final c in source)
+        c.copyWith(
+          isLiked: liked.contains(c.id),
+          canDelete: viewerIsModerator || (viewerId != null && _commentMeta[c.id]?.userId == viewerId),
+        ),
+    ];
   }
 
   ArticleComment addComment(
@@ -681,7 +712,7 @@ class NewsRepository {
     String? userId,
   }) {
     final resolvedId = _legacyIdAliases[articleId] ?? articleId;
-    final list = _comments.putIfAbsent(resolvedId, () => _db?.getComments(resolvedId) ?? []);
+    final list = _comments.putIfAbsent(resolvedId, () => _loadComments(resolvedId));
     final comment = ArticleComment(
       id: uniqueId('cmt'),
       articleId: resolvedId,
@@ -692,21 +723,113 @@ class NewsRepository {
       createdAt: DateTime.now(),
       likes: 0,
       isLiked: false,
+      canDelete: userId != null,
     );
     list.insert(0, comment);
+    _commentMeta[comment.id] = (userId: userId, hidden: false);
     _db?.insertComment(comment, userId: userId);
     return comment;
   }
 
-  /// Toggles [userId]'s like on a comment. Returns null if it does not exist.
-  ({bool isLiked, int likes})? toggleCommentLike(String commentId, {required String userId}) {
-    ArticleComment? target;
+  /// Finds a comment by id, loading its article's comments if needed.
+  ArticleComment? _findComment(String commentId) {
     for (final list in _comments.values) {
       for (final c in list) {
-        if (c.id == commentId) target = c;
+        if (c.id == commentId) return c;
       }
     }
+    final articleId = _db?.getCommentArticleId(commentId);
+    if (articleId == null) return null;
+    for (final c in _comments.putIfAbsent(articleId, () => _loadComments(articleId))) {
+      if (c.id == commentId) return c;
+    }
+    return null;
+  }
+
+  /// Most recent comment text by [userId], for duplicate detection.
+  String? lastCommentTextBy(String userId, {Duration within = const Duration(minutes: 10)}) {
+    final cutoff = DateTime.now().subtract(within);
+    ArticleComment? latest;
+    for (final list in _comments.values) {
+      for (final c in list) {
+        if (_commentMeta[c.id]?.userId != userId || c.createdAt.isBefore(cutoff)) continue;
+        if (latest == null || c.createdAt.isAfter(latest.createdAt)) latest = c;
+      }
+    }
+    return latest?.text;
+  }
+
+  /// Deletes a comment written by [userId] (or any comment for moderators).
+  /// Returns false when it does not exist; throws [StateError] when the
+  /// reader may not delete it.
+  bool deleteComment(String commentId, {required String userId, bool isModerator = false}) {
+    final target = _findComment(commentId);
+    if (target == null) return false;
+    if (!isModerator && _commentMeta[commentId]?.userId != userId) {
+      throw StateError('not-owner');
+    }
+    _comments[target.articleId]?.removeWhere((c) => c.id == commentId);
+    _commentMeta.remove(commentId);
+    _memoryLikes.remove(commentId);
+    _memoryReports.remove(commentId);
+    _db?.deleteComment(commentId);
+    return true;
+  }
+
+  /// Records [userId]'s report. Null when the comment does not exist;
+  /// otherwise whether it is now hidden pending review.
+  bool? reportComment(String commentId, {required String userId, required String reason}) {
+    final target = _findComment(commentId);
     if (target == null) return null;
+    final meta = _commentMeta[commentId];
+    if (meta?.userId == userId) throw StateError('own-comment');
+    final int reports;
+    if (_db != null) {
+      reports = _db.addCommentReport(commentId, userId, reason);
+    } else {
+      reports = (_memoryReports.putIfAbsent(commentId, () => <String>{})..add(userId)).length;
+    }
+    if (reports >= reportsToHide && meta?.hidden != true) {
+      setCommentHidden(commentId, hidden: true);
+    }
+    return _commentMeta[commentId]?.hidden ?? false;
+  }
+
+  /// Moderator action: hide or restore a comment. Restoring clears reports.
+  bool setCommentHidden(String commentId, {required bool hidden}) {
+    if (_findComment(commentId) == null) return false;
+    final meta = _commentMeta[commentId];
+    _commentMeta[commentId] = (userId: meta?.userId, hidden: hidden);
+    if (!hidden) _memoryReports.remove(commentId);
+    _db?.setCommentHidden(commentId, hidden: hidden);
+    return true;
+  }
+
+  /// Reported or hidden comments for moderators.
+  List<Map<String, Object?>> moderationQueue() {
+    if (_db != null) return _db.listModerationQueue();
+    return [
+      for (final list in _comments.values)
+        for (final c in list)
+          if ((_memoryReports[c.id]?.isNotEmpty ?? false) || (_commentMeta[c.id]?.hidden ?? false))
+            {
+              'id': c.id,
+              'articleId': c.articleId,
+              'author': c.author,
+              'userId': _commentMeta[c.id]?.userId,
+              'text': c.text,
+              'createdAt': c.createdAt.toIso8601String(),
+              'hidden': _commentMeta[c.id]?.hidden ?? false,
+              'reports': _memoryReports[c.id]?.length ?? 0,
+              'reasons': const <String>[],
+            },
+    ];
+  }
+
+  /// Toggles [userId]'s like on a comment. Returns null if it does not exist.
+  ({bool isLiked, int likes})? toggleCommentLike(String commentId, {required String userId}) {
+    final target = _findComment(commentId);
+    if (target == null || _commentMeta[commentId]?.hidden == true) return null;
 
     final bool nowLiked;
     if (_db != null) {
@@ -747,10 +870,46 @@ class NewsRepository {
     return list;
   }
 
-  SponsoredAd createSponsoredAd(SponsoredAd ad) {
+  /// Review state per campaign: `pending`, `approved`, `rejected` or `paused`.
+  final Map<String, ({String status, String? submittedBy})> _adReview = {};
+
+  static const adReviewStatuses = {'pending', 'approved', 'rejected', 'paused'};
+
+  SponsoredAd createSponsoredAd(SponsoredAd ad, {String? submittedBy}) {
     _ads[ad.id] = ad;
+    final status = ad.isActive ? 'approved' : 'pending';
+    _adReview[ad.id] = (status: status, submittedBy: submittedBy);
     _db?.upsertAd(ad);
+    _db?.setAdReview(ad.id, status, submittedBy: submittedBy);
     return ad;
+  }
+
+  String adReviewStatus(String adId) =>
+      _adReview[adId]?.status ?? ((_ads[adId]?.isActive ?? false) ? 'approved' : 'paused');
+
+  /// Campaigns for moderators, optionally only those in [status].
+  List<({SponsoredAd ad, String status, String? submittedBy})> adReviewQueue({String? status}) {
+    final out = [
+      for (final ad in _ads.values)
+        (ad: ad, status: adReviewStatus(ad.id), submittedBy: _adReview[ad.id]?.submittedBy),
+    ].where((e) => status == null || e.status == status).toList()
+      ..sort((a, b) => b.ad.createdAt.compareTo(a.ad.createdAt));
+    return out;
+  }
+
+  /// Campaigns submitted by [userId], newest first.
+  List<({SponsoredAd ad, String status})> adsSubmittedBy(String userId) => [
+        for (final e in adReviewQueue())
+          if (e.submittedBy == userId) (ad: e.ad, status: e.status),
+      ];
+
+  /// Moderator decision. Only `approved` campaigns are served.
+  SponsoredAd? reviewAd(String adId, String status) {
+    if (!adReviewStatuses.contains(status) || _ads[adId] == null) return null;
+    final updated = setAdActive(adId, isActive: status == 'approved');
+    _adReview[adId] = (status: status, submittedBy: _adReview[adId]?.submittedBy);
+    _db?.setAdReview(adId, status);
+    return updated;
   }
 
   void recordAdClick(String adId) {
@@ -768,6 +927,11 @@ class NewsRepository {
     final updated = ad.copyWith(isActive: isActive);
     _ads[adId] = updated;
     _db?.upsertAd(updated);
+    final status = isActive ? 'approved' : (adReviewStatus(adId) == 'pending' ? 'pending' : 'paused');
+    if (_adReview[adId]?.status != status) {
+      _adReview[adId] = (status: status, submittedBy: _adReview[adId]?.submittedBy);
+      _db?.setAdReview(adId, status);
+    }
     return updated;
   }
 
@@ -784,13 +948,32 @@ class NewsRepository {
   // NOTIFICATIONS
   // ==========================================
 
-  List<AppNotification> getNotifications() => List.unmodifiable(_notifications);
+  static String _timeAgo(DateTime t) {
+    final d = DateTime.now().difference(t);
+    if (d.inMinutes < 1) return 'Just now';
+    if (d.inMinutes < 60) return '${d.inMinutes}m ago';
+    if (d.inHours < 24) return '${d.inHours}h ago';
+    return '${d.inDays}d ago';
+  }
 
-  void markNotificationRead(String id) {
-    final index = _notifications.indexWhere((n) => n.id == id);
-    if (index != -1) {
-      _notifications[index] = _notifications[index].copyWith(isRead: true);
-    }
+  /// Breaking-news alerts from the last 48 hours (plus development demo
+  /// alerts). `isRead` reflects [readIds], the reader's own read state.
+  List<AppNotification> getNotifications({Set<String> readIds = const {}, int limit = 20}) {
+    final cutoff = DateTime.now().subtract(const Duration(hours: 48));
+    final fromStories = getBreakingNews(limit: limit)
+        .where((a) => a.publishedAt.isAfter(cutoff))
+        .map((a) => AppNotification(
+              id: 'brk-${a.id}',
+              title: a.title,
+              timeAgo: _timeAgo(a.publishedAt),
+              isBreaking: true,
+              articleId: a.id,
+              createdAt: a.publishedAt,
+            ));
+    final all = [..._notifications, ...fromStories]..sort((x, y) => y.createdAt.compareTo(x.createdAt));
+    return [
+      for (final n in all.take(limit)) n.copyWith(isRead: readIds.contains(n.id)),
+    ];
   }
 
   // ==========================================
@@ -1362,6 +1545,12 @@ class NewsRepository {
         if (!seedDemo && ad.id.startsWith('ad-demo-')) continue;
         _ads[ad.id] = ad;
       }
+      for (final e in _db.getAdReviews().entries) {
+        final status = e.value.status;
+        if (status != null && _ads.containsKey(e.key)) {
+          _adReview[e.key] = (status: status, submittedBy: e.value.submittedBy);
+        }
+      }
     }
     if (seedDemo && !_ads.keys.any((id) => id.startsWith('ad-demo-'))) _seedDemoAds();
   }
@@ -1460,4 +1649,28 @@ class NewsRepository {
       ),
     ]);
   }
+}
+
+class _SearchDoc {
+  _SearchDoc._(this.title, this.summary, this.category, this.subcategory, this.source, this.tags)
+      : haystack = '$title $summary $category $subcategory ${tags.join(' ')} $source',
+        compact = '$title $summary $category $subcategory ${tags.join(' ')}'.replaceAll(RegExp('[^a-z0-9]'), '');
+
+  factory _SearchDoc.of(Article a, String categoryTerms) => _SearchDoc._(
+        a.title.toLowerCase(),
+        a.summary.toLowerCase(),
+        categoryTerms,
+        (a.subcategory ?? '').toLowerCase(),
+        a.source.name.toLowerCase(),
+        a.tags.map((t) => t.toLowerCase()).toList(),
+      );
+
+  final String title;
+  final String summary;
+  final String category;
+  final String subcategory;
+  final String source;
+  final List<String> tags;
+  final String haystack;
+  final String compact;
 }

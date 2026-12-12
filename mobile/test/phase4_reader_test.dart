@@ -18,7 +18,7 @@ Future<({DeepLinkService deepLinks, NotificationService notifs})> _pumpApp(
   SharedPreferences.setMockInitialValues({});
   GoogleFonts.config.allowRuntimeFetching = false;
   final storage = await TokenStorageService.create();
-  final repo = ApiNewsRepository(storage: storage);
+  final repo = ApiNewsRepository(storage: storage, useSampleData: true);
   final deepLinks = DeepLinkService();
   final notifs = NotificationService();
 
@@ -57,7 +57,7 @@ void main() {
 
     expect(find.byType(NewspaperFlipReader), findsOneWidget);
     expect(find.textContaining('NEWSPAPER SHEET 1 OF'), findsOneWidget);
-    expect(find.textContaining('Posting as Guest Reader'), findsOneWidget);
+    expect(find.text('Sign in to join the discussion'), findsWidgets);
 
     // Interactive horizontal drag turns sheet forward from Page 1 -> Page 2
     await tester.drag(find.byType(NewspaperFlipReader), const Offset(-280, 0));

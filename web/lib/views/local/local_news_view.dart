@@ -1,6 +1,7 @@
 import 'package:flartdart/flartdart.dart';
 import '../../core/widgets/empty_state_widget.dart';
 import '../../core/widgets/filter_chip_pill.dart';
+import '../../core/widgets/live_data_status.dart';
 import '../../core/widgets/section_header.dart';
 import '../../viewmodels/news_app_viewmodel.dart';
 import '../headlines/widgets/articles_grid.dart';
@@ -48,6 +49,27 @@ class LocalNewsView extends StatelessWidget {
         const FDSizedBox(height: 24),
 
         // Local Weather Hero Spotlight Card in Broadsheet Dispatch Styling
+        // (real weather only; loading / unavailable notes otherwise)
+        if (weather == null)
+          FDContainer(
+            padding: EdgeInsets.all(isMobile ? 16 : 24),
+            decoration: BoxDecoration(
+              color: vm.isDarkMode ? const FlartColor('#15161C') : const FlartColor('#FFFFFF'),
+              borderRadius: BorderRadius.circular(3),
+              border: Border.all(
+                color: vm.isDarkMode ? const FlartColor('#33353F') : const FlartColor('#D4CFBE'),
+                width: 1,
+              ),
+            ),
+            child: LiveDataNote(
+              text: vm.weatherState == WidgetLoadState.loading
+                  ? 'Loading weather for ${vm.selectedCity}…'
+                  : 'Weather unavailable for ${vm.selectedCity} right now.',
+              isDarkMode: vm.isDarkMode,
+              italic: true,
+            ),
+          )
+        else
         FDContainer(
           padding: EdgeInsets.all(isMobile ? 16 : 24),
           decoration: BoxDecoration(
@@ -120,16 +142,30 @@ class LocalNewsView extends StatelessWidget {
                             color: vm.isDarkMode ? const FlartColor('#8E8C85') : const FlartColor('#666666'),
                           ),
                         ),
-                        FDText(
-                          'Air Quality: 32 (Good)',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontFamily: 'Space Grotesk',
-                            color: vm.isDarkMode ? const FlartColor('#8E8C85') : const FlartColor('#666666'),
+                        if (weather.airQualityIndex > 0)
+                          FDText(
+                            'Air Quality: ${weather.airQualityIndex}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontFamily: 'Space Grotesk',
+                              color: vm.isDarkMode ? const FlartColor('#8E8C85') : const FlartColor('#666666'),
+                            ),
                           ),
-                        ),
+                        if (weather.stationCode.isNotEmpty)
+                          FDText(
+                            'Station: ${weather.stationCode}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontFamily: 'Space Grotesk',
+                              color: vm.isDarkMode ? const FlartColor('#8E8C85') : const FlartColor('#666666'),
+                            ),
+                          ),
                       ],
                     ),
+                    if (vm.weatherAttribution != null) ...[
+                      const FDSizedBox(height: 8),
+                      LiveDataNote(text: vm.weatherAttribution!, isDarkMode: vm.isDarkMode),
+                    ],
                   ],
                 ),
               ),

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:news_models/news_models.dart';
+import '../../core/config/app_config.dart';
 import 'google_oauth_helper.dart';
 import 'news_service.dart';
 import 'token_storage.dart';
@@ -8,12 +9,14 @@ import 'token_storage.dart';
 /// Production-ready HTTP NewsService that connects to the Dart Frog backend
 /// running at [baseUrl] (default http://localhost:8085/api).
 ///
-/// Designed with resilient, self-healing fallbacks:
 /// - Provides synchronous cache access for instant, zero-latency FlartDart renders.
 /// - Performs asynchronous live HTTP requests across all backend endpoints.
 /// - Persists JWT auth tokens in browser storage (via conditional web/stub storage).
-/// - Automatically catches network drops or backend offline states and falls
-///   back gracefully to [MockNewsService], ensuring the UI never crashes.
+/// - Never invents content: when the backend is unreachable the caches stay
+///   empty (or keep the real data already loaded) and [isOffline] turns true.
+///   Only when [useSampleData] is on (debug/demo builds, see [kUseSampleData])
+///   does it fall back to the fictional [MockNewsService] catalog, and then
+///   [isShowingSampleData] is true so the UI can label it.
 class ApiNewsService implements NewsService {
   static const String _tokenKey = 'readmore_jwt_token';
   static const String _signedOutKey = 'readmore_signed_out';
@@ -21,6 +24,14 @@ class ApiNewsService implements NewsService {
   final String baseUrl;
   final http.Client _client;
   final MockNewsService _fallback = MockNewsService();
+
+  /// Whether the fictional sample catalog may be shown while the backend has
+  /// not answered. Defaults to the build-time [kUseSampleData] switch.
+  final bool useSampleData;
+
+  /// True until the backend answers once (only ever true in sample mode).
+  bool _sampleActive = false;
+  bool get isShowingSampleData => _sampleActive;
 
   // In-memory caches for instant synchronous rendering
   final Map<String, Article> _articlesById = {};
@@ -34,8 +45,14 @@ class ApiNewsService implements NewsService {
   List<Article> _cachedTrendingArticles = [];
   List<NewsCategory> _cachedCategories = [];
   final Map<String, WeatherSnapshot> _cachedWeatherByCity = {};
+  final Map<String, WeatherAttribution> _weatherAttributionByCity = {};
+  final Set<String> _weatherUnavailable = {};
+  final Set<String> _weatherLoading = {};
   List<MarketTickerItem> _cachedMarketTickers = [];
   final Map<String, List<MarketTickerItem>> _cachedMarketTickersBySector = {};
+  final Map<String, MarketsAttribution> _marketsAttributionBySector = {};
+  final Set<String> _marketsUnavailable = {};
+  final Set<String> _marketsLoaded = {};
   List<String> _cachedTrendingTags = [];
   List<AppNotification> _cachedNotifications = [];
   final Map<String, List<ArticleComment>> _cachedCommentsByArticle = {};
@@ -47,6 +64,44 @@ class ApiNewsService implements NewsService {
   // Backend connectivity & auth state
   bool _isBackendConnected = false;
   bool get isBackendConnected => _isBackendConnected;
+
+  bool _isSyncing = false;
+  bool _hasCompletedSync = false;
+  bool _lastSyncFailed = false;
+  int _backendResponses = 0;
+
+  /// True while a full feed sync is in flight.
+  bool get isSyncing => _isSyncing;
+
+  /// True once at least one full sync attempt has finished.
+  bool get hasCompletedSync => _hasCompletedSync;
+
+  /// True when the most recent sync could not reach the backend at all.
+  bool get isOffline => _lastSyncFailed;
+
+  /// Records that the backend answered. The first answer discards every piece
+  /// of fictional sample content so it can never mix with real stories.
+  void _markConnected() {
+    _isBackendConnected = true;
+    _backendResponses++;
+    _lastSyncFailed = false;
+    if (_sampleActive) {
+      _sampleActive = false;
+      _clearSampleCaches();
+    }
+  }
+
+  void _clearSampleCaches() {
+    _articlesById.clear();
+    _cachedArticles = [];
+    _cachedMarketTickers = [];
+    _cachedTrendingTags = [];
+    _cachedNotifications = [];
+    _cachedAds = [];
+    _cachedCluster = null;
+    _cachedTimeline = null;
+    _cachedCommentsByArticle.clear();
+  }
 
   String? _authToken;
   String? get authToken => _authToken;
@@ -84,9 +139,14 @@ class ApiNewsService implements NewsService {
   ApiNewsService({
     this.baseUrl = 'http://localhost:8085/api',
     http.Client? client,
-  }) : _client = client ?? http.Client() {
+    bool? useSampleData,
+  })  : _client = client ?? http.Client(),
+        useSampleData = useSampleData ?? kUseSampleData {
     _authToken = readStoredValue(_tokenKey);
-    _initializeCachesFromFallback();
+    if (this.useSampleData) {
+      _sampleActive = true;
+      _initializeCachesFromFallback();
+    }
   }
 
   void _initializeCachesFromFallback() {
@@ -131,7 +191,9 @@ class ApiNewsService implements NewsService {
       }
     }
 
-    var list = _cachedArticles.isNotEmpty ? _cachedArticles : _fallback.getArticles();
+    var list = _cachedArticles.isNotEmpty
+        ? _cachedArticles
+        : (_sampleActive ? _fallback.getArticles() : const <Article>[]);
 
     if (category != null && category != 'top' && category != 'all') {
       list = list.where((a) => a.category.toLowerCase() == category.toLowerCase()).toList();
@@ -211,7 +273,7 @@ class ApiNewsService implements NewsService {
     if (_cachedForYouArticles.isNotEmpty) {
       return _cachedForYouArticles;
     }
-    return _fallback.getForYouArticles(interests: interests);
+    return _sampleActive ? _fallback.getForYouArticles(interests: interests) : const [];
   }
 
   @override
@@ -232,20 +294,21 @@ class ApiNewsService implements NewsService {
       return a.category == 'local';
     }).toList();
     if (fromCache.isNotEmpty) return fromCache;
-    return _fallback.getLocalArticles(city: city);
+    return _sampleActive ? _fallback.getLocalArticles(city: city) : const [];
   }
 
   @override
   List<Article> getBreakingArticles() {
     if (_cachedBreakingArticles.isNotEmpty) return _cachedBreakingArticles;
     final fromCache = _cachedArticles.where((a) => a.isBreaking).toList();
-    return fromCache.isNotEmpty ? fromCache : _fallback.getBreakingArticles();
+    if (fromCache.isNotEmpty) return fromCache;
+    return _sampleActive ? _fallback.getBreakingArticles() : const [];
   }
 
   @override
   List<Article> getTrendingArticles() {
     if (_cachedTrendingArticles.isNotEmpty) return _cachedTrendingArticles;
-    return _fallback.getTrendingArticles();
+    return _sampleActive ? _fallback.getTrendingArticles() : const [];
   }
 
   @override
@@ -254,44 +317,85 @@ class ApiNewsService implements NewsService {
   }
 
   @override
-  StoryCluster getFullCoverageCluster() => _cachedCluster ?? _fallback.getFullCoverageCluster();
+  StoryCluster? getFullCoverageCluster() =>
+      _cachedCluster ?? (_sampleActive ? _fallback.getFullCoverageCluster() : null);
 
   @override
   List<TimelineEvent> getClusterTimeline() {
     if (_cachedCluster != null) {
       return _cachedCluster!.timeline;
     }
-    return _cachedTimeline ?? _fallback.getClusterTimeline();
+    return _cachedTimeline ?? (_sampleActive ? _fallback.getClusterTimeline() : const []);
   }
 
+  /// Real weather for [city] once loaded; sample weather only in sample mode;
+  /// otherwise null (see [weatherStateFor]).
   @override
-  WeatherSnapshot getWeather(String city) {
+  WeatherSnapshot? getWeather(String city) {
     final key = city.toLowerCase();
     if (_cachedWeatherByCity.containsKey(key)) {
       return _cachedWeatherByCity[key]!;
     }
-    return _fallback.getWeather(city);
+    return _sampleActive ? _fallback.getWeather(city) : null;
   }
+
+  WidgetLoadState weatherStateFor(String city) {
+    final key = city.toLowerCase();
+    if (_cachedWeatherByCity.containsKey(key)) return WidgetLoadState.ready;
+    if (_sampleActive) return WidgetLoadState.ready;
+    if (_weatherLoading.contains(key)) return WidgetLoadState.loading;
+    if (_weatherUnavailable.contains(key)) return WidgetLoadState.unavailable;
+    return _hasCompletedSync ? WidgetLoadState.unavailable : WidgetLoadState.loading;
+  }
+
+  WeatherAttribution? weatherAttributionFor(String city) {
+    final key = city.toLowerCase();
+    if (_weatherAttributionByCity.containsKey(key)) return _weatherAttributionByCity[key];
+    if (_sampleActive) return const WeatherAttribution(source: 'Sample data', isSample: true);
+    return null;
+  }
+
+  static String _sectorKey(String? sector) =>
+      (sector == null || sector.isEmpty || sector == 'All') ? 'all' : sector.toLowerCase();
 
   @override
   List<MarketTickerItem> getMarketTickers({String? sector}) {
-    if (sector != null && sector != 'All') {
-      final sKey = sector.toLowerCase();
-      if (_cachedMarketTickersBySector.containsKey(sKey)) {
-        return _cachedMarketTickersBySector[sKey]!;
-      }
+    final sKey = _sectorKey(sector);
+    if (sKey != 'all' && _cachedMarketTickersBySector.containsKey(sKey)) {
+      return _cachedMarketTickersBySector[sKey]!;
     }
-    return _cachedMarketTickers.isNotEmpty ? _cachedMarketTickers : _fallback.getMarketTickers(sector: sector);
+    if (sKey == 'all' && _marketsLoaded.contains('all')) return _cachedMarketTickers;
+    if (_sampleActive) return _fallback.getMarketTickers(sector: sector);
+    // A sector that has not loaded yet shows nothing rather than other sectors.
+    return sKey == 'all' ? _cachedMarketTickers : const [];
   }
 
+  WidgetLoadState marketsStateFor(String? sector) {
+    final sKey = _sectorKey(sector);
+    if (_sampleActive) return WidgetLoadState.ready;
+    if (_marketsLoaded.contains(sKey)) return WidgetLoadState.ready;
+    if (_marketsUnavailable.contains(sKey)) return WidgetLoadState.unavailable;
+    return _hasCompletedSync && sKey == 'all' ? WidgetLoadState.unavailable : WidgetLoadState.loading;
+  }
+
+  MarketsAttribution? marketsAttributionFor(String? sector) {
+    final sKey = _sectorKey(sector);
+    if (_marketsAttributionBySector.containsKey(sKey)) return _marketsAttributionBySector[sKey];
+    if (_sampleActive) return const MarketsAttribution(sources: ['Sample data'], delayed: false, isSample: true);
+    return null;
+  }
+
+  /// Real trending topics; may be empty (the UI then hides the section).
   @override
   List<String> getTrendingTags() {
-    return _cachedTrendingTags.isNotEmpty ? _cachedTrendingTags : _fallback.getTrendingTags();
+    if (_cachedTrendingTags.isNotEmpty) return _cachedTrendingTags;
+    return _sampleActive ? _fallback.getTrendingTags() : const [];
   }
 
   @override
   List<AppNotification> getNotifications() {
-    return _cachedNotifications.isNotEmpty ? _cachedNotifications : _fallback.getNotifications();
+    if (_cachedNotifications.isNotEmpty) return _cachedNotifications;
+    return _sampleActive ? _fallback.getNotifications() : const [];
   }
 
   @override
@@ -306,7 +410,7 @@ class ApiNewsService implements NewsService {
       if (_cachedCommentsByArticle.containsKey('default')) {
         return List<ArticleComment>.from(_cachedCommentsByArticle['default']!);
       }
-      return _fallback.getComments(articleId);
+      return _sampleActive ? _fallback.getComments(articleId) : const [];
     }
     return const [];
   }
@@ -316,7 +420,8 @@ class ApiNewsService implements NewsService {
 
   @override
   List<SponsoredAd> getSponsoredAds({String? placement, String? category}) {
-    return _cachedAds.isNotEmpty ? _cachedAds : _fallback.getSponsoredAds(placement: placement, category: category);
+    if (_cachedAds.isNotEmpty) return _cachedAds;
+    return _sampleActive ? _fallback.getSponsoredAds(placement: placement, category: category) : const [];
   }
 
   // =========================================================================
@@ -325,6 +430,8 @@ class ApiNewsService implements NewsService {
 
   /// Proactively synchronizes all core feeds and widgets from the backend.
   Future<void> syncAllAsync({String city = 'New York', Set<String>? interests}) async {
+    _isSyncing = true;
+    final responsesBefore = _backendResponses;
     try {
       await Future.wait([
         fetchArticlesAsync(limit: 50),
@@ -342,8 +449,11 @@ class ApiNewsService implements NewsService {
         fetchCommentsAsync('default'),
       ]).timeout(const Duration(seconds: 6));
     } catch (_) {
-      // Backend may be offline or starting; fallback cache remains intact.
+      // Backend may be offline or starting; real data already loaded stays.
     }
+    _isSyncing = false;
+    _hasCompletedSync = true;
+    _lastSyncFailed = _backendResponses == responsesBefore;
   }
 
   /// Fetches articles from GET /api/news or GET /api/news/search.
@@ -388,7 +498,7 @@ class ApiNewsService implements NewsService {
       final response = await _client.get(uri, headers: _headers(jsonContent: false)).timeout(const Duration(seconds: 4));
 
       if (response.statusCode == 200) {
-        _isBackendConnected = true;
+        _markConnected();
         final data = jsonDecode(response.body);
         if (data is Map<String, dynamic> && data['articles'] is List) {
           final articles = (data['articles'] as List)
@@ -420,7 +530,7 @@ class ApiNewsService implements NewsService {
       final response = await _client.get(uri, headers: _headers(jsonContent: false)).timeout(const Duration(seconds: 4));
 
       if (response.statusCode == 200) {
-        _isBackendConnected = true;
+        _markConnected();
         final data = jsonDecode(response.body) as Map<String, dynamic>;
         final rawArticle = (data['article'] as Map<String, dynamic>?) ?? data;
         final article = Article.fromJson(rawArticle);
@@ -458,7 +568,7 @@ class ApiNewsService implements NewsService {
       final response = await _client.get(uri, headers: _headers(jsonContent: false)).timeout(const Duration(seconds: 4));
 
       if (response.statusCode == 200) {
-        _isBackendConnected = true;
+        _markConnected();
         final data = jsonDecode(response.body);
         if (data is Map<String, dynamic> && data['articles'] is List) {
           final articles = (data['articles'] as List)
@@ -484,7 +594,7 @@ class ApiNewsService implements NewsService {
       final response = await _client.get(uri, headers: _headers(jsonContent: false)).timeout(const Duration(seconds: 4));
 
       if (response.statusCode == 200) {
-        _isBackendConnected = true;
+        _markConnected();
         final data = jsonDecode(response.body);
         if (data is Map<String, dynamic> && data['articles'] is List) {
           final articles = (data['articles'] as List)
@@ -506,7 +616,7 @@ class ApiNewsService implements NewsService {
       final response = await _client.get(uri, headers: _headers(jsonContent: false)).timeout(const Duration(seconds: 4));
 
       if (response.statusCode == 200) {
-        _isBackendConnected = true;
+        _markConnected();
         final data = jsonDecode(response.body);
         if (data is Map<String, dynamic> && data['articles'] is List) {
           final articles = (data['articles'] as List)
@@ -528,7 +638,7 @@ class ApiNewsService implements NewsService {
       final response = await _client.get(uri, headers: _headers(jsonContent: false)).timeout(const Duration(seconds: 4));
 
       if (response.statusCode == 200) {
-        _isBackendConnected = true;
+        _markConnected();
         final data = jsonDecode(response.body);
         if (data is Map<String, dynamic> && data['articles'] is List) {
           final articles = (data['articles'] as List)
@@ -560,7 +670,7 @@ class ApiNewsService implements NewsService {
       final response = await _client.get(uri, headers: _headers(jsonContent: false)).timeout(const Duration(seconds: 4));
 
       if (response.statusCode == 200) {
-        _isBackendConnected = true;
+        _markConnected();
         final data = jsonDecode(response.body);
         if (data is Map<String, dynamic> && data['clusters'] is List) {
           final clusters = (data['clusters'] as List)
@@ -577,7 +687,9 @@ class ApiNewsService implements NewsService {
         }
       }
     } catch (_) {}
-    return _cachedClusters.isNotEmpty ? _cachedClusters : [getFullCoverageCluster()];
+    if (_cachedClusters.isNotEmpty) return _cachedClusters;
+    final fallback = getFullCoverageCluster();
+    return fallback == null ? const [] : [fallback];
   }
 
   /// Fetches a specific story cluster via GET /api/news/clusters/$id.
@@ -587,7 +699,7 @@ class ApiNewsService implements NewsService {
       final response = await _client.get(uri, headers: _headers(jsonContent: false)).timeout(const Duration(seconds: 4));
 
       if (response.statusCode == 200) {
-        _isBackendConnected = true;
+        _markConnected();
         final data = jsonDecode(response.body) as Map<String, dynamic>;
         final rawCluster = (data['cluster'] as Map<String, dynamic>?) ?? data;
         final cluster = StoryCluster.fromJson(rawCluster);
@@ -608,7 +720,7 @@ class ApiNewsService implements NewsService {
       final response = await _client.get(uri, headers: _headers(jsonContent: false)).timeout(const Duration(seconds: 3));
 
       if (response.statusCode == 200) {
-        _isBackendConnected = true;
+        _markConnected();
         final data = jsonDecode(response.body);
         if (data is Map<String, dynamic> && data['categories'] is List) {
           final cats = (data['categories'] as List)
@@ -624,28 +736,49 @@ class ApiNewsService implements NewsService {
     return getCategories();
   }
 
-  /// Fetches weather from GET /api/widgets/weather?city=...
-  /// Note: Backend responds with { "weather": { ... } }.
-  Future<WeatherSnapshot> fetchWeatherAsync(String city) async {
+  /// Fetches real weather from GET /api/widgets/weather?city=...
+  /// 200 → `{ "weather": {...}, "source": "Open-Meteo", "attributionUrl": ..., "asOf": ... }`;
+  /// 503 → `{ "error": ..., "weather": null }`. Returns null when unavailable
+  /// (or the sample snapshot in sample mode).
+  Future<WeatherSnapshot?> fetchWeatherAsync(String city) async {
+    final key = city.toLowerCase();
+    _weatherLoading.add(key);
     try {
       final uri = Uri.parse('$baseUrl/widgets/weather').replace(queryParameters: {'city': city});
-      final response = await _client.get(uri, headers: _headers(jsonContent: false)).timeout(const Duration(seconds: 3));
-
-      if (response.statusCode == 200) {
-        _isBackendConnected = true;
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
-        final payload = (data['weather'] as Map<String, dynamic>?) ?? data;
+      final response = await _client.get(uri, headers: _headers(jsonContent: false)).timeout(const Duration(seconds: 6));
+      final data = _tryDecodeMap(response.body);
+      if (data != null || response.statusCode >= 400) {
+        _markConnected();
+      }
+      final payload = data?['weather'];
+      if (response.statusCode == 200 && payload is Map<String, dynamic>) {
         final snapshot = WeatherSnapshot.fromJson(payload);
-        _cachedWeatherByCity[city.toLowerCase()] = snapshot;
+        _cachedWeatherByCity[key] = snapshot;
+        _weatherAttributionByCity[key] = WeatherAttribution(
+          source: (data!['source'] as String?) ?? 'Open-Meteo',
+          attributionUrl: data['attributionUrl'] as String?,
+          asOf: DateTime.tryParse(data['asOf'] as String? ?? ''),
+        );
+        _weatherUnavailable.remove(key);
         return snapshot;
       }
-    } catch (_) {}
+      // 503 / malformed: drop any stale snapshot rather than show old numbers.
+      _cachedWeatherByCity.remove(key);
+      _weatherAttributionByCity.remove(key);
+      _weatherUnavailable.add(key);
+    } catch (_) {
+      if (!_cachedWeatherByCity.containsKey(key)) _weatherUnavailable.add(key);
+    } finally {
+      _weatherLoading.remove(key);
+    }
     return getWeather(city);
   }
 
-  /// Fetches financial market tickers from GET /api/widgets/markets?sector=...
-  /// Note: Backend responds with { "sector": ..., "count": ..., "markets": [ ... ] }.
+  /// Fetches real market quotes from GET /api/widgets/markets?sector=...
+  /// Backend responds with `{ "sector", "count", "markets": [...], "asOf",
+  /// "delayed", "sources": [...] }`; `markets` may be empty.
   Future<List<MarketTickerItem>> fetchMarketTickersAsync({String? sector}) async {
+    final sKey = _sectorKey(sector);
     try {
       final params = <String, String>{};
       if (sector != null && sector != 'All' && sector.isNotEmpty) {
@@ -655,22 +788,37 @@ class ApiNewsService implements NewsService {
       final response = await _client.get(uri, headers: _headers(jsonContent: false)).timeout(const Duration(seconds: 3));
 
       if (response.statusCode == 200) {
-        _isBackendConnected = true;
+        _markConnected();
         final data = jsonDecode(response.body);
         final listRaw = data is Map<String, dynamic> ? (data['markets'] ?? data['items']) : data;
         if (listRaw is List) {
           final tickers = listRaw
               .map((e) => MarketTickerItem.fromJson(e as Map<String, dynamic>))
               .toList();
-          if (sector != null && sector != 'All') {
-            _cachedMarketTickersBySector[sector.toLowerCase()] = tickers;
+          if (sKey != 'all') {
+            _cachedMarketTickersBySector[sKey] = tickers;
           } else {
             _cachedMarketTickers = tickers;
           }
+          if (data is Map<String, dynamic>) {
+            final rawSources = data['sources'];
+            _marketsAttributionBySector[sKey] = MarketsAttribution(
+              sources: rawSources is List ? rawSources.whereType<String>().toList() : const [],
+              delayed: data['delayed'] as bool? ?? true,
+              asOf: DateTime.tryParse(data['asOf'] as String? ?? ''),
+            );
+          }
+          _marketsLoaded.add(sKey);
+          _marketsUnavailable.remove(sKey);
           return tickers;
         }
+      } else {
+        _markConnected();
       }
-    } catch (_) {}
+      if (!_marketsLoaded.contains(sKey)) _marketsUnavailable.add(sKey);
+    } catch (_) {
+      if (!_marketsLoaded.contains(sKey)) _marketsUnavailable.add(sKey);
+    }
     return getMarketTickers(sector: sector);
   }
 
@@ -682,7 +830,7 @@ class ApiNewsService implements NewsService {
       final response = await _client.get(uri, headers: _headers(jsonContent: false)).timeout(const Duration(seconds: 3));
 
       if (response.statusCode == 200) {
-        _isBackendConnected = true;
+        _markConnected();
         final data = jsonDecode(response.body);
         final rawList = data is Map<String, dynamic> ? (data['trendingTopics'] ?? data['tags']) : data;
         if (rawList is List) {
@@ -702,7 +850,7 @@ class ApiNewsService implements NewsService {
       final response = await _client.get(uri, headers: _headers(jsonContent: false)).timeout(const Duration(seconds: 3));
 
       if (response.statusCode == 200) {
-        _isBackendConnected = true;
+        _markConnected();
         final data = jsonDecode(response.body);
         if (data is Map<String, dynamic> && data['notifications'] is List) {
           final notifications = (data['notifications'] as List)
@@ -714,6 +862,21 @@ class ApiNewsService implements NewsService {
       }
     } catch (_) {}
     return getNotifications();
+  }
+
+  /// Marks every notification read for the signed-in reader via
+  /// POST /api/notifications `{"all": true}`. Guests keep local-only state.
+  Future<bool> markAllNotificationsReadAsync() async {
+    _cachedNotifications = _cachedNotifications.map((n) => n.copyWith(isRead: true)).toList();
+    if (_authToken == null || _authToken!.isEmpty) return false;
+    try {
+      final uri = Uri.parse('$baseUrl/notifications');
+      final response = await _client
+          .post(uri, headers: _headers(), body: jsonEncode({'all': true}))
+          .timeout(const Duration(seconds: 3));
+      return response.statusCode == 200;
+    } catch (_) {}
+    return false;
   }
 
   /// Marks a notification as read via POST /api/notifications
@@ -744,7 +907,7 @@ class ApiNewsService implements NewsService {
       final response = await _client.get(uri, headers: _headers(jsonContent: false)).timeout(const Duration(seconds: 3));
 
       if (response.statusCode == 200) {
-        _isBackendConnected = true;
+        _markConnected();
         final data = jsonDecode(response.body);
         final rawList = data is Map<String, dynamic> ? data['comments'] : data;
         if (rawList is List) {
@@ -761,14 +924,31 @@ class ApiNewsService implements NewsService {
     return getComments(articleId);
   }
 
-  /// Posts a new comment via POST /api/news/[id]/comments
-  /// Note: Backend responds with { "message": ..., "comment": { ... } }.
+  /// Posts a new comment via POST /api/news/[id]/comments (requires sign-in).
+  /// Returns the saved comment, or null on any failure. Use
+  /// [submitCommentAsync] to learn why a post was rejected.
   Future<ArticleComment?> postCommentAsync(
     String articleId, {
     required String author,
     required String avatarUrl,
     required String text,
   }) async {
+    final result = await submitCommentAsync(articleId, author: author, avatarUrl: avatarUrl, text: text);
+    return result.data;
+  }
+
+  /// Posts a new comment via POST /api/news/[id]/comments.
+  /// 201 → `{ "message", "comment": {...} }`; 401 → sign-in required;
+  /// 422 → rejected by the spam filter (`error` explains why); 429 → too many.
+  Future<ApiResult<ArticleComment>> submitCommentAsync(
+    String articleId, {
+    required String author,
+    required String avatarUrl,
+    required String text,
+  }) async {
+    if (_authToken == null || _authToken!.isEmpty) {
+      return const ApiResult(statusCode: 401, error: 'Sign in to join the discussion.');
+    }
     try {
       final encodedId = Uri.encodeComponent(articleId);
       final uri = Uri.parse('$baseUrl/news/$encodedId/comments');
@@ -791,23 +971,84 @@ class ApiNewsService implements NewsService {
         final list = _cachedCommentsByArticle.putIfAbsent(articleId, () => []);
         list.removeWhere((c) => c.id == newComment.id);
         list.insert(0, newComment);
-        return newComment;
+        return ApiResult(statusCode: response.statusCode, data: newComment);
       }
+      return ApiResult.fromResponse(response.statusCode, response.body);
     } catch (_) {}
-    return null;
+    return const ApiResult(statusCode: 0);
   }
 
   /// Toggles like on a comment via POST /api/comments/like
   Future<bool> toggleCommentLikeAsync(String commentId) async {
+    final result = await likeCommentAsync(commentId);
+    return result.ok;
+  }
+
+  /// Toggles like on a comment via POST /api/comments/like (requires sign-in).
+  Future<ApiResult<void>> likeCommentAsync(String commentId) async {
+    if (_authToken == null || _authToken!.isEmpty) {
+      return const ApiResult(statusCode: 401);
+    }
     try {
       final uri = Uri.parse('$baseUrl/comments/like');
       final response = await _client
           .post(uri, headers: _headers(), body: jsonEncode({'commentId': commentId}))
           .timeout(const Duration(seconds: 3));
-
-      return response.statusCode == 200;
+      if (response.statusCode == 200) return ApiResult(statusCode: response.statusCode);
+      return ApiResult.fromResponse(response.statusCode, response.body);
     } catch (_) {}
-    return false;
+    return const ApiResult(statusCode: 0);
+  }
+
+  /// Deletes a comment the reader wrote (or any, for moderators) via
+  /// DELETE /api/comments?id=<commentId>.
+  Future<ApiResult<void>> deleteCommentAsync(String commentId) async {
+    if (_authToken == null || _authToken!.isEmpty) {
+      return const ApiResult(statusCode: 401);
+    }
+    try {
+      final uri = Uri.parse('$baseUrl/comments').replace(queryParameters: {'id': commentId});
+      final response = await _client.delete(uri, headers: _headers(jsonContent: false)).timeout(const Duration(seconds: 4));
+      if (response.statusCode == 200) {
+        for (final list in _cachedCommentsByArticle.values) {
+          list.removeWhere((c) => c.id == commentId);
+        }
+        return ApiResult(statusCode: response.statusCode);
+      }
+      return ApiResult.fromResponse(response.statusCode, response.body);
+    } catch (_) {}
+    return const ApiResult(statusCode: 0);
+  }
+
+  /// Reports another reader's comment via POST /api/comments/report
+  /// `{"commentId", "reason": "spam"|"abuse"|"other"}` →
+  /// `{"message", "hidden": bool}`. [ApiResult.data] is `hidden`.
+  Future<ApiResult<bool>> reportCommentAsync(String commentId, {String reason = 'other'}) async {
+    if (_authToken == null || _authToken!.isEmpty) {
+      return const ApiResult(statusCode: 401);
+    }
+    try {
+      final uri = Uri.parse('$baseUrl/comments/report');
+      final response = await _client
+          .post(uri, headers: _headers(), body: jsonEncode({'commentId': commentId, 'reason': reason}))
+          .timeout(const Duration(seconds: 4));
+      if (response.statusCode == 200) {
+        final data = _tryDecodeMap(response.body);
+        final hidden = data?['hidden'] == true;
+        if (hidden) {
+          for (final list in _cachedCommentsByArticle.values) {
+            list.removeWhere((c) => c.id == commentId);
+          }
+        }
+        return ApiResult(
+          statusCode: 200,
+          data: hidden,
+          message: data?['message'] as String? ?? 'Thanks, our moderators will review this comment.',
+        );
+      }
+      return ApiResult.fromResponse(response.statusCode, response.body);
+    } catch (_) {}
+    return const ApiResult(statusCode: 0);
   }
 
   /// Fetches sponsored ads from GET /api/ads
@@ -826,7 +1067,7 @@ class ApiNewsService implements NewsService {
       final response = await _client.get(uri, headers: _headers(jsonContent: false)).timeout(const Duration(seconds: 3));
 
       if (response.statusCode == 200) {
-        _isBackendConnected = true;
+        _markConnected();
         final data = jsonDecode(response.body);
         if (data is Map<String, dynamic> && data['ads'] is List) {
           final ads = (data['ads'] as List)
@@ -842,21 +1083,42 @@ class ApiNewsService implements NewsService {
     return getSponsoredAds(placement: placement, category: category);
   }
 
-  /// Submits a new ad campaign via POST /api/ads
-  Future<bool> createAdCampaignAsync(SponsoredAd ad) async {
+  /// Submits a new ad campaign via POST /api/ads (requires sign-in).
+  /// On success [ApiResult.data] is the server status: `active` or
+  /// `pending_review`. Only active campaigns are added to the local cache.
+  Future<ApiResult<String>> createAdCampaignAsync(SponsoredAd ad) async {
+    if (_authToken == null || _authToken!.isEmpty) {
+      return const ApiResult(statusCode: 401, error: 'Sign in to submit a campaign.');
+    }
     try {
       final uri = Uri.parse('$baseUrl/ads');
       final response = await _client
           .post(uri, headers: _headers(), body: jsonEncode(ad.toJson()))
           .timeout(const Duration(seconds: 4));
 
-      if (response.statusCode == 201) {
-        _cachedAds.insert(0, ad);
-        return true;
+      if (response.statusCode == 201 || response.statusCode == 200) {
+        final data = _tryDecodeMap(response.body);
+        final status = (data?['status'] as String?) ??
+            ((data?['ad'] is Map<String, dynamic>) ? (data!['ad'] as Map<String, dynamic>)['status'] as String? : null) ??
+            'active';
+        if (status == 'active') {
+          final raw = data?['ad'];
+          final saved = raw is Map<String, dynamic> ? _tryParseAd(raw) ?? ad : ad;
+          _cachedAds = [saved, ..._cachedAds.where((a) => a.id != saved.id)];
+        }
+        return ApiResult(statusCode: response.statusCode, data: status, message: data?['message'] as String?);
       }
+      return ApiResult.fromResponse(response.statusCode, response.body);
     } catch (_) {}
-    _cachedAds.insert(0, ad);
-    return false;
+    return const ApiResult(statusCode: 0);
+  }
+
+  SponsoredAd? _tryParseAd(Map<String, dynamic> raw) {
+    try {
+      return SponsoredAd.fromJson(raw);
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Records ad click telemetry via POST /api/ads/click
@@ -881,7 +1143,7 @@ class ApiNewsService implements NewsService {
       final response = await _client.get(uri, headers: _headers(jsonContent: false)).timeout(const Duration(seconds: 3));
 
       if (response.statusCode == 200) {
-        _isBackendConnected = true;
+        _markConnected();
         final data = jsonDecode(response.body) as Map<String, dynamic>;
         final rawUser = (data['user'] as Map<String, dynamic>?) ?? data;
         return User.fromJson(rawUser);
@@ -907,7 +1169,7 @@ class ApiNewsService implements NewsService {
 
       final data = _tryDecodeMap(response.body);
       if (response.statusCode == 200 && data != null) {
-        _isBackendConnected = true;
+        _markConnected();
         setAuthToken(data['token'] as String?);
         return data;
       }
@@ -943,7 +1205,7 @@ class ApiNewsService implements NewsService {
 
       final data = _tryDecodeMap(response.body);
       if (response.statusCode == 200 && data != null) {
-        _isBackendConnected = true;
+        _markConnected();
         setAuthToken(data['token'] as String?);
         return data;
       }
@@ -976,7 +1238,7 @@ class ApiNewsService implements NewsService {
 
       final data = _tryDecodeMap(response.body);
       if (response.statusCode == 201 && data != null) {
-        _isBackendConnected = true;
+        _markConnected();
         setAuthToken(data['token'] as String?);
         return data;
       }
@@ -1263,5 +1525,82 @@ class ApiNewsService implements NewsService {
       return response.statusCode == 200;
     } catch (_) {}
     return false;
+  }
+}
+
+
+/// Load state of a live widget (weather, markets).
+enum WidgetLoadState { loading, ready, unavailable }
+
+/// Where the weather on screen came from.
+class WeatherAttribution {
+  final String source;
+  final String? attributionUrl;
+  final DateTime? asOf;
+  final bool isSample;
+
+  const WeatherAttribution({
+    required this.source,
+    this.attributionUrl,
+    this.asOf,
+    this.isSample = false,
+  });
+
+  String get label => isSample ? 'Sample weather — not real data' : 'Weather: $source';
+}
+
+/// Where the market quotes on screen came from.
+class MarketsAttribution {
+  final List<String> sources;
+  final bool delayed;
+  final DateTime? asOf;
+  final bool isSample;
+
+  const MarketsAttribution({
+    required this.sources,
+    this.delayed = true,
+    this.asOf,
+    this.isSample = false,
+  });
+
+  String get label {
+    if (isSample) return 'Sample prices — not real market data';
+    final names = sources.isEmpty ? 'third-party feeds' : sources.join(', ');
+    return 'Market data: $names${delayed ? ' · delayed' : ''}';
+  }
+}
+
+/// Outcome of a write call that the UI needs to explain to the reader.
+class ApiResult<T> {
+  /// HTTP status, or 0 when the backend could not be reached.
+  final int statusCode;
+  final T? data;
+  final String? error;
+  final String? message;
+
+  const ApiResult({required this.statusCode, this.data, this.error, this.message});
+
+  factory ApiResult.fromResponse(int statusCode, String body) {
+    String? error;
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map<String, dynamic>) {
+        error = (decoded['error'] ?? decoded['message']) as String?;
+      }
+    } catch (_) {}
+    return ApiResult(statusCode: statusCode, error: error);
+  }
+
+  bool get ok => statusCode >= 200 && statusCode < 300;
+  bool get needsSignIn => statusCode == 401;
+  bool get isNetworkError => statusCode == 0;
+
+  /// Reader-facing explanation of a failure.
+  String get userMessage {
+    if (statusCode == 429) return "You're commenting too fast. Try again in a minute.";
+    if (statusCode == 0) return "Couldn't reach ReadMore. Check your connection and try again.";
+    if (statusCode == 401) return 'Please sign in to continue.';
+    if (statusCode == 403) return error ?? "You don't have permission to do that.";
+    return error ?? 'Something went wrong. Please try again.';
   }
 }

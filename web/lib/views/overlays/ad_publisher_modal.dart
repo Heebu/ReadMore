@@ -538,21 +538,26 @@ class _AdPublisherModalState extends State<AdPublisherModal> {
 
                     // Launch Campaign Action Button
                     FDGestureDetector(
+                      key: const ValueKey('ad-publisher-submit-btn'),
                       onTap: () {
+                        if (vm.isPublishingAd) return;
+                        if (!vm.isAuthenticated) {
+                          vm.openAuthModal(tab: 'signin');
+                          return;
+                        }
                         final newAd = SponsoredAd(
                           id: 'ad-custom-${DateTime.now().millisecondsSinceEpoch}',
                           title: _title.isNotEmpty ? _title : 'Sponsored Innovation',
                           description: _description.isNotEmpty ? _description : 'Accelerate performance with verified partner intelligence.',
                           sponsorName: _sponsorName.isNotEmpty ? _sponsorName : 'Partner Sponsor',
-                          sponsorLogoUrl: 'https://www.google.com/s2/favicons?domain=example.com&sz=128',
                           imageUrl: _imageUrl,
-                          targetUrl: _targetUrl.isNotEmpty ? _targetUrl : 'https://readmore.org',
+                          targetUrl: _targetUrl.isNotEmpty ? _targetUrl : 'https://example.com',
                           callToAction: _callToAction.isNotEmpty ? _callToAction : 'Learn More',
                           placement: _placement,
                           format: _format,
                           targetCategory: _targetCategory.isNotEmpty ? _targetCategory : 'all',
                           dailyBudget: _dailyBudget,
-                          impressions: 1,
+                          impressions: 0,
                           clicks: 0,
                           createdAt: DateTime.now(),
                         );
@@ -571,7 +576,9 @@ class _AdPublisherModalState extends State<AdPublisherModal> {
                         },
                         child: FDCenter(
                           child: FDText(
-                            'COMMENCE DISPATCH CAMPAIGN',
+                            !vm.isAuthenticated
+                                ? 'SIGN IN TO SUBMIT A CAMPAIGN'
+                                : (vm.isPublishingAd ? 'SUBMITTING…' : 'COMMENCE DISPATCH CAMPAIGN'),
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w900,
@@ -583,6 +590,18 @@ class _AdPublisherModalState extends State<AdPublisherModal> {
                         ),
                       ),
                     ),
+                    if (vm.adPublishMessage != null) ...[
+                      const FDSizedBox(height: 10),
+                      FDText(
+                        vm.adPublishMessage!,
+                        key: const ValueKey('ad-publisher-status'),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: vm.adPublishIsError ? const FlartColor('#EF4444') : const FlartColor('#10B981'),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

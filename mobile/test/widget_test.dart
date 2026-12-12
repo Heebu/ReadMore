@@ -16,7 +16,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     GoogleFonts.config.allowRuntimeFetching = false;
     final storage = await TokenStorageService.create();
-    final repo = ApiNewsRepository(storage: storage);
+    final repo = ApiNewsRepository(storage: storage, useSampleData: true);
 
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));

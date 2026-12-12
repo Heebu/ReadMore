@@ -1,0 +1,16 @@
+# Routes crawlable pages, feeds, sitemaps and the API to the backend;
+# everything else is the web app (single-page app with index.html fallback).
+{$READMORE_DOMAIN} {
+	encode zstd gzip
+
+	@backend path /api/* /news/* /section/* /article/* /rss.xml /rss/* /sitemap.xml /sitemap_news.xml /robots.txt /healthz
+	handle @backend {
+		reverse_proxy backend:8080
+	}
+
+	handle {
+		root * /srv/web
+		try_files {path} /index.html
+		file_server
+	}
+}

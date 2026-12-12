@@ -10,9 +10,11 @@ abstract class NewsService {
   List<Article> getBreakingArticles();
   List<Article> getTrendingArticles();
   List<NewsCategory> getCategories();
-  StoryCluster getFullCoverageCluster();
+  /// Null when no real story cluster is available.
+  StoryCluster? getFullCoverageCluster();
   List<TimelineEvent> getClusterTimeline();
-  WeatherSnapshot getWeather(String city);
+  /// Null while loading or when real weather is unavailable.
+  WeatherSnapshot? getWeather(String city);
   List<MarketTickerItem> getMarketTickers({String? sector});
   List<String> getTrendingTags();
   List<AppNotification> getNotifications();
@@ -21,7 +23,8 @@ abstract class NewsService {
   List<SponsoredAd> getSponsoredAds({String? placement, String? category});
 }
 
-/// In-memory / Mock implementation for end-to-end self-contained fallback & tests.
+/// Fictional sample-data implementation (see [WebMockData]). Used for tests and
+/// for the debug/demo sample mode only; never shown to readers in production.
 class MockNewsService implements NewsService {
   @override
   List<Article> getArticles({String? category, String? city, String? query, String? source, String? sortBy}) {

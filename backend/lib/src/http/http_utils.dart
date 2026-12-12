@@ -274,6 +274,8 @@ _Rule _ruleFor(HttpMethod method, String path) {
         return const _Rule('refresh', 2, Duration(minutes: 5));
       case '/api/ads/click':
         return const _Rule('ad-click', 30, Duration(minutes: 1));
+      case '/api/comments/report':
+        return const _Rule('comment-report', 20, Duration(hours: 1));
     }
     if (path.endsWith('/comments')) return const _Rule('comment', 5, Duration(minutes: 1));
   }
@@ -299,6 +301,36 @@ Middleware rateLimitMiddleware({RateLimiter? limiter}) {
         );
       }
       return handler(context);
+    };
+  };
+}
+
+
+/// One JSON line per request on stdout (method, path without query string,
+/// status, duration). Query strings are left out so tokens and search terms
+/// are not logged.
+Middleware requestLoggingMiddleware({void Function(String line)? sink}) {
+  final write = sink ?? stdout.writeln;
+  return (handler) {
+    return (context) async {
+      final watch = Stopwatch()..start();
+      final req = context.request;
+      var status = 500;
+      try {
+        final res = await handler(context);
+        status = res.statusCode;
+        return res;
+      } finally {
+        if (req.uri.path != '/healthz') {
+          write(jsonEncode({
+            'ts': DateTime.now().toUtc().toIso8601String(),
+            'method': req.method.value,
+            'path': req.uri.path,
+            'status': status,
+            'ms': watch.elapsedMilliseconds,
+          }));
+        }
+      }
     };
   };
 }

@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
 import '../../viewmodels/ads_viewmodel.dart';
 import '../../viewmodels/auth_viewmodel.dart';
+import 'auth_sheet.dart';
 
 /// Manual SponsoredAd Publisher modal synced with backend `POST /api/ads`.
 class AdPublisherSheet extends StatefulWidget {
@@ -28,10 +29,12 @@ class _AdPublisherSheetState extends State<AdPublisherSheet> {
   final _titleController = TextEditingController();
   final _descController = TextEditingController();
   final _sponsorController = TextEditingController();
-  final _urlController = TextEditingController(text: 'https://readmore.news');
+  final _urlController = TextEditingController(text: 'https://');
   final _ctaController = TextEditingController(text: 'Learn More');
   AdPlacement _placement = AdPlacement.inFeedNative;
   final String _category = 'all';
+  String? _statusMessage;
+  bool _statusIsError = false;
 
   @override
   void dispose() {
@@ -45,7 +48,8 @@ class _AdPublisherSheetState extends State<AdPublisherSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.watch<AuthViewModel>().isDarkMode;
+    final auth = context.watch<AuthViewModel>();
+    final isDark = auth.isDarkMode;
     final adsVm = context.watch<AdsViewModel>();
     final ink = AppColors.ink(isDark);
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
@@ -122,6 +126,26 @@ class _AdPublisherSheetState extends State<AdPublisherSheet> {
               }).toList(),
             ),
             SizedBox(height: 12.h),
+            if (_statusMessage != null) ...[
+              Text(
+                _statusMessage!,
+                style: AppTypography.uiSans(
+                  fontSize: 12.sp.clamp(11, 14),
+                  color: _statusIsError ? const Color(0xFFB3261E) : ink,
+                ),
+              ),
+              SizedBox(height: 10.h),
+            ],
+            if (!auth.isAuthenticated) ...[
+              Text(
+                'Sign in to submit a sponsored campaign.',
+                style: AppTypography.uiSans(
+                  fontSize: 12.sp.clamp(11, 14),
+                  color: AppColors.inkSecondary(isDark),
+                ),
+              ),
+              SizedBox(height: 8.h),
+            ],
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: ink,
@@ -132,6 +156,10 @@ class _AdPublisherSheetState extends State<AdPublisherSheet> {
               onPressed: adsVm.isPublishing
                   ? null
                   : () async {
+                      if (!auth.isAuthenticated) {
+                        await AuthSheet.show(context);
+                        return;
+                      }
                       final newAd = SponsoredAd(
                         id: 'ad-mob-${DateTime.now().millisecondsSinceEpoch}',
                         title: _titleController.text.trim().isNotEmpty
@@ -145,18 +173,45 @@ class _AdPublisherSheetState extends State<AdPublisherSheet> {
                             : 'Partner Desk',
                         targetUrl: _urlController.text.trim().isNotEmpty
                             ? _urlController.text.trim()
-                            : 'https://readmore.news',
+                            : '',
                         callToAction: _ctaController.text.trim(),
                         placement: _placement,
                         format: AdFormat.sponsoredStory,
                         targetCategory: _category,
                         createdAt: DateTime.now(),
                       );
-                      await adsVm.publishCampaign(newAd);
-                      if (context.mounted) Navigator.of(context).pop();
+                      final result = await adsVm.publishCampaign(newAd);
+                      if (!context.mounted) return;
+                      if (result.needsSignIn) {
+                        await AuthSheet.show(context);
+                        return;
+                      }
+                      if (!result.ok) {
+                        setState(() {
+                          _statusIsError = true;
+                          _statusMessage = result.userMessage;
+                        });
+                        return;
+                      }
+                      final pending = result.value == 'pending_review';
+                      final messenger = ScaffoldMessenger.maybeOf(context);
+                      Navigator.of(context).pop();
+                      messenger?.showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            pending
+                                ? 'Submitted for review — it will go live once approved.'
+                                : 'Campaign published.',
+                          ),
+                        ),
+                      );
                     },
               child: Text(
-                adsVm.isPublishing ? 'PUBLISHING...' : 'LAUNCH CAMPAIGN',
+                adsVm.isPublishing
+                    ? 'SUBMITTING...'
+                    : (auth.isAuthenticated
+                        ? 'SUBMIT CAMPAIGN'
+                        : 'SIGN IN TO SUBMIT'),
                 style: AppTypography.deskLabel(
                   fontSize: 11.sp.clamp(10, 13),
                   color: isDark ? AppColors.inkBlack : AppColors.paperWhite,

@@ -52,7 +52,7 @@ class MastheadHeader extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
-                  'VOL. CXLII No. 59,820 ✦ ${feed.selectedCity.toUpperCase()}, ${formatMastheadDate(DateTime.now())} · ${weather.temperatureC.toStringAsFixed(0)}°C',
+                  'VOL. CXLII No. 59,820 ✦ ${feed.selectedCity.toUpperCase()}, ${formatMastheadDate(DateTime.now())}${weather != null ? ' · ${weather.temperatureC.toStringAsFixed(0)}°C' : ''}',
                   style: AppTypography.deskLabel(
                     fontSize: 9.5.sp.clamp(8.5, 11),
                     color: subInk,

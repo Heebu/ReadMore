@@ -18,9 +18,92 @@ class PaginatedArticlesResult {
   });
 }
 
+/// Live weather plus its provenance, from `GET /api/widgets/weather`.
+class WeatherReport {
+  final WeatherSnapshot weather;
+  final String source;
+  final String? attributionUrl;
+  final DateTime? asOf;
+
+  /// True when this is fictional sample weather (debug/demo sample mode only).
+  final bool isSample;
+
+  const WeatherReport({
+    required this.weather,
+    required this.source,
+    this.attributionUrl,
+    this.asOf,
+    this.isSample = false,
+  });
+}
+
+/// Market quotes plus provenance, from `GET /api/widgets/markets`.
+class MarketsReport {
+  final List<MarketTickerItem> markets;
+  final List<String> sources;
+  final bool delayed;
+  final DateTime? asOf;
+
+  /// True when these are fictional sample prices (debug/demo sample mode only).
+  final bool isSample;
+
+  const MarketsReport({
+    required this.markets,
+    this.sources = const [],
+    this.delayed = true,
+    this.asOf,
+    this.isSample = false,
+  });
+}
+
+/// Outcome of a write call (comments, reports, ads) with the HTTP status so
+/// the UI can react to 401 (sign in), 422 (spam filter) and 429 (rate limit).
+class ApiResult<T> {
+  final T? value;
+  final int? statusCode;
+  final String? error;
+  final String? message;
+  final Map<String, dynamic> data;
+
+  const ApiResult({
+    this.value,
+    this.statusCode,
+    this.error,
+    this.message,
+    this.data = const {},
+  });
+
+  bool get ok => statusCode != null && statusCode! >= 200 && statusCode! < 300;
+  bool get needsSignIn => statusCode == 401;
+  bool get isNetworkError => statusCode == null;
+
+  /// Reader-facing explanation for a failed write.
+  String get userMessage {
+    if (statusCode == 429) {
+      return "You're commenting too fast. Try again in a minute.";
+    }
+    if (statusCode == 401) return 'Please sign in to continue.';
+    if (error != null && error!.trim().isNotEmpty) return error!;
+    if (statusCode == null) {
+      return "Couldn't reach ReadMore. Check your connection and try again.";
+    }
+    return 'Something went wrong. Please try again.';
+  }
+}
+
 /// Abstract News Repository contract supporting live Dart Frog backend and mock offline testing.
 abstract class NewsRepository {
   bool get isBackendConnected;
+
+  /// Whether this build may show the fictional sample catalog when offline.
+  bool get useSampleData;
+
+  /// True while the caches still hold fictional sample content (sample mode
+  /// and no successful backend response yet). The UI must label it.
+  bool get isShowingSampleData;
+
+  /// Whether the most recent [syncAllAsync] got any answer from the backend.
+  bool get lastSyncReachedBackend;
   String? get authToken;
   bool get wasExplicitlySignedOut;
   Future<void> setAuthToken(String? token);
@@ -58,26 +141,39 @@ abstract class NewsRepository {
   Future<StoryCluster?> fetchClusterByIdAsync(String id);
   Future<List<NewsCategory>> fetchCategoriesAsync();
 
-  Future<WeatherSnapshot> fetchWeatherAsync(String city);
-  Future<List<MarketTickerItem>> fetchMarketTickersAsync({String? sector});
+  /// Real weather, or `null` when unavailable (never invented outside sample mode).
+  Future<WeatherReport?> fetchWeatherAsync(String city);
+
+  /// Real quotes, or `null` when unavailable (never invented outside sample mode).
+  Future<MarketsReport?> fetchMarketTickersAsync({String? sector});
   Future<List<String>> fetchTrendingTagsAsync();
   Future<List<AppNotification>> fetchNotificationsAsync();
   Future<bool> markNotificationReadAsync(String id);
 
+  /// Marks every notification read for the signed-in reader (`{"all": true}`).
+  Future<bool> markAllNotificationsReadAsync();
+
   Future<List<ArticleComment>> fetchCommentsAsync(String articleId);
-  Future<ArticleComment?> postCommentAsync(
+  Future<ApiResult<ArticleComment>> postCommentAsync(
     String articleId, {
     required String author,
     required String avatarUrl,
     required String text,
   });
-  Future<bool> toggleCommentLikeAsync(String commentId);
+  Future<ApiResult<bool>> toggleCommentLikeAsync(String commentId);
+
+  /// `DELETE /api/comments?id=<commentId>`.
+  Future<ApiResult<void>> deleteCommentAsync(String commentId);
+
+  /// `POST /api/comments/report`; `value` is the server's `hidden` flag.
+  Future<ApiResult<bool>> reportCommentAsync(String commentId, String reason);
 
   Future<List<SponsoredAd>> fetchSponsoredAdsAsync({
     String? placement,
     String? category,
   });
-  Future<bool> createAdCampaignAsync(SponsoredAd ad);
+  /// `POST /api/ads`; `value` is the server's status (`active`/`pending_review`).
+  Future<ApiResult<String>> createAdCampaignAsync(SponsoredAd ad);
   Future<void> recordAdClickAsync(String adId);
 
   Future<User?> fetchCurrentUserAsync();
@@ -133,12 +229,12 @@ abstract class NewsRepository {
   Future<User?> toggleAdFreeAsync();
 
   List<NewsCategory> getFallbackCategories();
-  List<MarketTickerItem> getFallbackMarkets();
-  WeatherSnapshot getFallbackWeather(String city);
+  MarketsReport? getCachedMarkets();
+  WeatherReport? getCachedWeather(String city);
   List<String> getFallbackTrendingTags();
   List<AppNotification> getFallbackNotifications();
   List<SponsoredAd> getFallbackAds();
-  StoryCluster getFallbackCluster();
+  StoryCluster? getFallbackCluster();
   List<TimelineEvent> getFallbackTimeline();
 }
 
@@ -148,43 +244,95 @@ class ApiNewsRepository implements NewsRepository {
   final http.Client _client;
   final TokenStorageService _storage;
 
+  @override
+  final bool useSampleData;
+
   final Map<String, Article> _articlesById = {};
-  List<Article> _cachedArticles = List.of(MobileMockData.sampleArticles);
+  List<Article> _cachedArticles = const [];
   final Map<String, List<Article>> _cachedLocalByCity = {};
   List<Article> _cachedForYou = const [];
-  List<NewsCategory> _cachedCategories = List.of(MobileMockData.categories);
-  final Map<String, WeatherSnapshot> _weatherByCity =
-      Map.of(MobileMockData.cityWeatherMap);
-  List<MarketTickerItem> _cachedMarkets = List.of(MobileMockData.marketTicker);
-  List<String> _cachedTags = List.of(MobileMockData.trendingTags);
-  List<AppNotification> _cachedNotifications =
-      List.of(MobileMockData.notifications);
+  List<NewsCategory> _cachedCategories = List.of(NewsCategory.allCategories);
+  final Map<String, WeatherReport> _weatherByCity = {};
+  MarketsReport? _cachedMarkets;
+  List<String> _cachedTags = const [];
+  List<AppNotification> _cachedNotifications = const [];
   final Map<String, List<ArticleComment>> _commentsByArticle = {};
-  List<SponsoredAd> _cachedAds = List.of(MobileMockData.initialAds);
-  List<StoryCluster> _cachedClusters = [MobileMockData.fullCoverageCluster];
+  List<SponsoredAd> _cachedAds = const [];
+  List<StoryCluster> _cachedClusters = const [];
 
   bool _isBackendConnected = false;
+  bool _servingSample = false;
+  bool _reachedDuringSync = false;
+  bool _lastSyncReachedBackend = false;
   String? _authToken;
 
   ApiNewsRepository({
     String? baseUrl,
     http.Client? client,
     TokenStorageService? storage,
+    bool? useSampleData,
   })  : baseUrl = baseUrl ?? AppConfig.apiBaseUrl,
         _client = client ?? http.Client(),
-        _storage = storage ?? TokenStorageService() {
+        _storage = storage ?? TokenStorageService(),
+        useSampleData = useSampleData ?? AppConfig.useSampleData {
     _authToken = _storage.getToken();
-    for (final article in _cachedArticles) {
-      _articlesById[article.id] = article;
-    }
-    for (final persp in MobileMockData.fullCoverageCluster.alternativePerspectives) {
-      _articlesById[persp.id] = persp;
-    }
+    if (this.useSampleData) _seedSampleData();
+  }
+
+  /// Loads the fictional sample catalog (debug/demo sample mode only).
+  void _seedSampleData() {
+    _servingSample = true;
+    _cachedArticles = List.of(MobileMockData.sampleArticles);
+    _mergeArticles(_cachedArticles);
+    _mergeArticles(MobileMockData.fullCoverageCluster.alternativePerspectives);
+    _cachedClusters = [MobileMockData.fullCoverageCluster];
+    _cachedTags = List.of(MobileMockData.trendingTags);
+    _cachedNotifications = List.of(MobileMockData.notifications);
+    _cachedAds = List.of(MobileMockData.initialAds);
+    _cachedMarkets = const MarketsReport(
+      markets: MobileMockData.marketTicker,
+      sources: ['Sample data'],
+      delayed: false,
+      isSample: true,
+    );
+    MobileMockData.cityWeatherMap.forEach((city, w) {
+      _weatherByCity[city] = WeatherReport(
+        weather: w,
+        source: 'Sample data',
+        isSample: true,
+      );
+    });
     _commentsByArticle['seed-top-1'] = List.of(MobileMockData.initialComments);
+  }
+
+  /// Called on every successful backend response. The first one drops all
+  /// sample content so it can never mix with real stories.
+  void _markConnected() {
+    _isBackendConnected = true;
+    _reachedDuringSync = true;
+    if (!_servingSample) return;
+    _servingSample = false;
+    _articlesById.clear();
+    _cachedArticles = const [];
+    _cachedLocalByCity.clear();
+    _cachedForYou = const [];
+    _weatherByCity.clear();
+    _cachedMarkets = null;
+    _cachedTags = const [];
+    _cachedNotifications = const [];
+    _commentsByArticle.clear();
+    _cachedAds = const [];
+    _cachedClusters = const [];
   }
 
   @override
   bool get isBackendConnected => _isBackendConnected;
+
+  @override
+  bool get isShowingSampleData => _servingSample;
+
+  @override
+  bool get lastSyncReachedBackend => _lastSyncReachedBackend;
 
   @override
   String? get authToken => _authToken;
@@ -268,6 +416,15 @@ class ApiNewsRepository implements NewsRepository {
     String city = 'New York',
     Set<String>? interests,
   }) async {
+    _reachedDuringSync = false;
+    try {
+      await _syncAll(city: city, interests: interests);
+    } finally {
+      _lastSyncReachedBackend = _reachedDuringSync;
+    }
+  }
+
+  Future<void> _syncAll({required String city, Set<String>? interests}) async {
     await Future.wait([
       fetchArticlesAsync(),
       fetchCategoriesAsync(),
@@ -311,7 +468,7 @@ class ApiNewsRepository implements NewsRepository {
         final raw = data['articles'] as List<dynamic>? ?? const [];
         final parsed =
             raw.map((e) => Article.fromJson(e as Map<String, dynamic>)).toList();
-        _isBackendConnected = true;
+        _markConnected();
         _mergeArticles(parsed);
         if (!hasQuery &&
             (category == null || category == 'top') &&
@@ -347,8 +504,8 @@ class ApiNewsRepository implements NewsRepository {
         final raw = data['article'] as Map<String, dynamic>?;
         if (raw != null) {
           final article = Article.fromJson(raw);
+          _markConnected();
           _articlesById[article.id] = article;
-          _isBackendConnected = true;
           return article;
         }
       }
@@ -380,7 +537,7 @@ class ApiNewsRepository implements NewsRepository {
         final raw = data['articles'] as List<dynamic>? ?? const [];
         final parsed =
             raw.map((e) => Article.fromJson(e as Map<String, dynamic>)).toList();
-        _isBackendConnected = true;
+        _markConnected();
         _mergeArticles(parsed);
         _cachedForYou = parsed;
         return parsed;
@@ -411,7 +568,7 @@ class ApiNewsRepository implements NewsRepository {
         final raw = data['articles'] as List<dynamic>? ?? const [];
         final parsed =
             raw.map((e) => Article.fromJson(e as Map<String, dynamic>)).toList();
-        _isBackendConnected = true;
+        _markConnected();
         _mergeArticles(parsed);
         if (city != null && city.isNotEmpty) {
           _cachedLocalByCity[city] = parsed;
@@ -434,6 +591,7 @@ class ApiNewsRepository implements NewsRepository {
         final raw = data['articles'] as List<dynamic>? ?? const [];
         final parsed =
             raw.map((e) => Article.fromJson(e as Map<String, dynamic>)).toList();
+        _markConnected();
         _mergeArticles(parsed);
         return parsed;
       }
@@ -453,6 +611,7 @@ class ApiNewsRepository implements NewsRepository {
         final raw = data['articles'] as List<dynamic>? ?? const [];
         final parsed =
             raw.map((e) => Article.fromJson(e as Map<String, dynamic>)).toList();
+        _markConnected();
         _mergeArticles(parsed);
         return parsed;
       }
@@ -483,12 +642,11 @@ class ApiNewsRepository implements NewsRepository {
         final parsed = raw
             .map((e) => StoryCluster.fromJson(e as Map<String, dynamic>))
             .toList();
-        if (parsed.isNotEmpty) {
-          _cachedClusters = parsed;
-          for (final c in parsed) {
-            _articlesById[c.primaryArticle.id] = c.primaryArticle;
-            _mergeArticles(c.alternativePerspectives);
-          }
+        _markConnected();
+        _cachedClusters = parsed;
+        for (final c in parsed) {
+          _articlesById[c.primaryArticle.id] = c.primaryArticle;
+          _mergeArticles(c.alternativePerspectives);
         }
         return _cachedClusters;
       }
@@ -534,59 +692,90 @@ class ApiNewsRepository implements NewsRepository {
     return _cachedCategories;
   }
 
+  static DateTime? _parseAsOf(Object? raw) =>
+      raw is String ? DateTime.tryParse(raw) : null;
+
   @override
-  Future<WeatherSnapshot> fetchWeatherAsync(String city) async {
+  Future<WeatherReport?> fetchWeatherAsync(String city) async {
     try {
       final uri = Uri.parse('$baseUrl/widgets/weather')
           .replace(queryParameters: {'city': city});
       final resp = await _client
           .get(uri, headers: _headers(jsonContent: false))
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 8));
       if (resp.statusCode == 200) {
         final data = jsonDecode(resp.body) as Map<String, dynamic>;
-        final raw = data['weather'] as Map<String, dynamic>?;
-        if (raw != null) {
-          final parsed = WeatherSnapshot.fromJson(raw);
-          _weatherByCity[city] = parsed;
-          return parsed;
+        _markConnected();
+        final raw = data['weather'];
+        if (raw is Map<String, dynamic>) {
+          final report = WeatherReport(
+            weather: WeatherSnapshot.fromJson(raw),
+            source: (data['source'] as String?)?.trim().isNotEmpty == true
+                ? data['source'] as String
+                : 'Open-Meteo',
+            attributionUrl: data['attributionUrl'] as String?,
+            asOf: _parseAsOf(data['asOf']),
+          );
+          _weatherByCity[city] = report;
+          return report;
         }
+        _weatherByCity.remove(city);
+        return null;
+      }
+      if (resp.statusCode == 503) {
+        // Provider down: never substitute invented weather.
+        _markConnected();
+        _weatherByCity.remove(city);
+        return null;
       }
     } catch (_) {}
-    return _weatherByCity[city] ??
-        MobileMockData.cityWeatherMap[city] ??
-        MobileMockData.cityWeatherMap['New York']!;
+    // Offline: keep the last real reading for this city (or sample-mode weather).
+    return _weatherByCity[city];
   }
 
   @override
-  Future<List<MarketTickerItem>> fetchMarketTickersAsync({String? sector}) async {
+  Future<MarketsReport?> fetchMarketTickersAsync({String? sector}) async {
+    final isAll = sector == null || sector.isEmpty || sector == 'All';
     try {
       final params = <String, String>{
-        if (sector != null && sector.isNotEmpty && sector != 'All')
-          'sector': sector,
+        if (!isAll) 'sector': sector,
       };
       final uri =
           Uri.parse('$baseUrl/widgets/markets').replace(queryParameters: params);
       final resp = await _client
           .get(uri, headers: _headers(jsonContent: false))
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 8));
       if (resp.statusCode == 200) {
         final data = jsonDecode(resp.body) as Map<String, dynamic>;
+        _markConnected();
         final raw = data['markets'] as List<dynamic>? ?? const [];
         final parsed = raw
             .map((e) => MarketTickerItem.fromJson(e as Map<String, dynamic>))
             .toList();
-        if ((sector == null || sector == 'All') && parsed.isNotEmpty) {
-          _cachedMarkets = parsed;
-        }
-        return parsed;
+        final report = MarketsReport(
+          markets: parsed,
+          sources: (data['sources'] as List<dynamic>? ?? const [])
+              .map((e) => e.toString())
+              .toList(),
+          delayed: data['delayed'] as bool? ?? true,
+          asOf: _parseAsOf(data['asOf']),
+        );
+        if (isAll) _cachedMarkets = report;
+        return report;
       }
     } catch (_) {}
-    if (sector != null && sector.isNotEmpty && sector != 'All') {
-      return _cachedMarkets
+    final cached = _cachedMarkets;
+    if (cached == null) return null;
+    if (isAll) return cached;
+    return MarketsReport(
+      markets: cached.markets
           .where((m) => m.sector.toLowerCase() == sector.toLowerCase())
-          .toList();
-    }
-    return _cachedMarkets;
+          .toList(),
+      sources: cached.sources,
+      delayed: cached.delayed,
+      asOf: cached.asOf,
+      isSample: cached.isSample,
+    );
   }
 
   @override
@@ -598,11 +787,10 @@ class ApiNewsRepository implements NewsRepository {
           .timeout(const Duration(seconds: 5));
       if (resp.statusCode == 200) {
         final data = jsonDecode(resp.body) as Map<String, dynamic>;
+        _markConnected();
         final raw = data['trendingTopics'] as List<dynamic>? ?? const [];
-        final parsed = raw.map((e) => e.toString()).toList();
-        if (parsed.isNotEmpty) {
-          _cachedTags = parsed;
-        }
+        // May legitimately be empty; the UI hides the section then.
+        _cachedTags = raw.map((e) => e.toString()).toList();
         return _cachedTags;
       }
     } catch (_) {}
@@ -618,6 +806,7 @@ class ApiNewsRepository implements NewsRepository {
           .timeout(const Duration(seconds: 5));
       if (resp.statusCode == 200) {
         final data = jsonDecode(resp.body) as Map<String, dynamic>;
+        _markConnected();
         final raw = data['notifications'] as List<dynamic>? ?? const [];
         final parsed = raw
             .map((e) => AppNotification.fromJson(e as Map<String, dynamic>))
@@ -642,6 +831,24 @@ class ApiNewsRepository implements NewsRepository {
   }
 
   @override
+  Future<bool> markAllNotificationsReadAsync() async {
+    if (_authToken == null || _authToken!.isEmpty) return false;
+    try {
+      final uri = Uri.parse('$baseUrl/notifications');
+      final resp = await _client
+          .post(uri, headers: _headers(), body: jsonEncode({'all': true}))
+          .timeout(const Duration(seconds: 5));
+      if (resp.statusCode == 200) {
+        _cachedNotifications = _cachedNotifications
+            .map((n) => n.copyWith(isRead: true))
+            .toList();
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  @override
   Future<List<ArticleComment>> fetchCommentsAsync(String articleId) async {
     try {
       final uri =
@@ -651,6 +858,7 @@ class ApiNewsRepository implements NewsRepository {
           .timeout(const Duration(seconds: 5));
       if (resp.statusCode == 200) {
         final data = jsonDecode(resp.body) as Map<String, dynamic>;
+        _markConnected();
         final raw = data['comments'] as List<dynamic>? ?? const [];
         final parsed = raw
             .map((e) => ArticleComment.fromJson(e as Map<String, dynamic>))
@@ -662,8 +870,27 @@ class ApiNewsRepository implements NewsRepository {
     return _commentsByArticle[articleId] ?? const [];
   }
 
+  static Map<String, dynamic> _decodeMap(String body) {
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map<String, dynamic>) return decoded;
+    } catch (_) {}
+    return const {};
+  }
+
+  ApiResult<T> _resultFrom<T>(http.Response resp, {T? value}) {
+    final data = _decodeMap(resp.body);
+    return ApiResult<T>(
+      value: value,
+      statusCode: resp.statusCode,
+      error: data['error'] as String?,
+      message: data['message'] as String?,
+      data: data,
+    );
+  }
+
   @override
-  Future<ArticleComment?> postCommentAsync(
+  Future<ApiResult<ArticleComment>> postCommentAsync(
     String articleId, {
     required String author,
     required String avatarUrl,
@@ -683,19 +910,23 @@ class ApiNewsRepository implements NewsRepository {
             }),
           )
           .timeout(const Duration(seconds: 6));
+      final data = _decodeMap(resp.body);
+      ArticleComment? created;
       if (resp.statusCode == 200 || resp.statusCode == 201) {
-        final data = jsonDecode(resp.body) as Map<String, dynamic>;
-        final raw = data['comment'] as Map<String, dynamic>?;
-        if (raw != null) {
-          return ArticleComment.fromJson(raw);
+        final raw = data['comment'];
+        if (raw is Map<String, dynamic>) {
+          // The author can always delete what they just wrote.
+          created = ArticleComment.fromJson(raw);
+          if (!raw.containsKey('canDelete')) created.canDelete = true;
         }
       }
+      return _resultFrom<ArticleComment>(resp, value: created);
     } catch (_) {}
-    return null;
+    return const ApiResult<ArticleComment>();
   }
 
   @override
-  Future<bool> toggleCommentLikeAsync(String commentId) async {
+  Future<ApiResult<bool>> toggleCommentLikeAsync(String commentId) async {
     try {
       final uri = Uri.parse('$baseUrl/comments/like');
       final resp = await _client
@@ -705,12 +936,54 @@ class ApiNewsRepository implements NewsRepository {
             body: jsonEncode({'commentId': commentId}),
           )
           .timeout(const Duration(seconds: 5));
-      if (resp.statusCode == 200) {
-        final data = jsonDecode(resp.body) as Map<String, dynamic>;
-        return data['isLiked'] as bool? ?? true;
-      }
+      final data = _decodeMap(resp.body);
+      return _resultFrom<bool>(resp, value: data['isLiked'] as bool?);
     } catch (_) {}
-    return false;
+    return const ApiResult<bool>();
+  }
+
+  @override
+  Future<ApiResult<void>> deleteCommentAsync(String commentId) async {
+    try {
+      final uri = Uri.parse('$baseUrl/comments')
+          .replace(queryParameters: {'id': commentId});
+      final resp = await _client
+          .delete(uri, headers: _headers(jsonContent: false))
+          .timeout(const Duration(seconds: 5));
+      if (resp.statusCode == 200) {
+        for (final list in _commentsByArticle.values) {
+          list.removeWhere((c) => c.id == commentId);
+        }
+      }
+      return _resultFrom<void>(resp);
+    } catch (_) {}
+    return const ApiResult<void>();
+  }
+
+  @override
+  Future<ApiResult<bool>> reportCommentAsync(
+    String commentId,
+    String reason,
+  ) async {
+    try {
+      final uri = Uri.parse('$baseUrl/comments/report');
+      final resp = await _client
+          .post(
+            uri,
+            headers: _headers(),
+            body: jsonEncode({'commentId': commentId, 'reason': reason}),
+          )
+          .timeout(const Duration(seconds: 5));
+      final data = _decodeMap(resp.body);
+      final hidden = data['hidden'] as bool? ?? false;
+      if (resp.statusCode == 200 && hidden) {
+        for (final list in _commentsByArticle.values) {
+          list.removeWhere((c) => c.id == commentId);
+        }
+      }
+      return _resultFrom<bool>(resp, value: hidden);
+    } catch (_) {}
+    return const ApiResult<bool>();
   }
 
   @override
@@ -729,11 +1002,12 @@ class ApiNewsRepository implements NewsRepository {
           .timeout(const Duration(seconds: 5));
       if (resp.statusCode == 200) {
         final data = jsonDecode(resp.body) as Map<String, dynamic>;
+        _markConnected();
         final raw = data['ads'] as List<dynamic>? ?? const [];
         final parsed = raw
             .map((e) => SponsoredAd.fromJson(e as Map<String, dynamic>))
             .toList();
-        if (placement == null && category == null && parsed.isNotEmpty) {
+        if (placement == null && category == null) {
           _cachedAds = parsed;
         }
         return parsed;
@@ -743,15 +1017,30 @@ class ApiNewsRepository implements NewsRepository {
   }
 
   @override
-  Future<bool> createAdCampaignAsync(SponsoredAd ad) async {
+  Future<ApiResult<String>> createAdCampaignAsync(SponsoredAd ad) async {
+    if (_authToken == null || _authToken!.isEmpty) {
+      return const ApiResult<String>(
+        statusCode: 401,
+        error: 'Please sign in to submit a campaign.',
+      );
+    }
     try {
       final uri = Uri.parse('$baseUrl/ads');
       final resp = await _client
           .post(uri, headers: _headers(), body: jsonEncode(ad.toJson()))
           .timeout(const Duration(seconds: 6));
-      return resp.statusCode == 200 || resp.statusCode == 201;
+      final data = _decodeMap(resp.body);
+      String? status = data['status'] as String?;
+      final rawAd = data['ad'];
+      if (status == null && rawAd is Map<String, dynamic>) {
+        status = rawAd['status'] as String?;
+      }
+      if (resp.statusCode == 200 || resp.statusCode == 201) {
+        status ??= 'active';
+      }
+      return _resultFrom<String>(resp, value: status);
     } catch (_) {}
-    return false;
+    return const ApiResult<String>();
   }
 
   @override
@@ -797,7 +1086,7 @@ class ApiNewsRepository implements NewsRepository {
       final data = jsonDecode(resp.body) as Map<String, dynamic>;
       if (resp.statusCode == 200 && data['token'] is String) {
         await setAuthToken(data['token'] as String);
-        _isBackendConnected = true;
+        _markConnected();
       }
       return data;
     } catch (_) {
@@ -830,7 +1119,7 @@ class ApiNewsRepository implements NewsRepository {
       final data = jsonDecode(resp.body) as Map<String, dynamic>;
       if (resp.statusCode == 200 && data['token'] is String) {
         await setAuthToken(data['token'] as String);
-        _isBackendConnected = true;
+        _markConnected();
       }
       return data;
     } catch (_) {
@@ -861,7 +1150,7 @@ class ApiNewsRepository implements NewsRepository {
       if ((resp.statusCode == 200 || resp.statusCode == 201) &&
           data['token'] is String) {
         await setAuthToken(data['token'] as String);
-        _isBackendConnected = true;
+        _markConnected();
       }
       return data;
     } catch (_) {
@@ -1162,11 +1451,10 @@ class ApiNewsRepository implements NewsRepository {
   List<NewsCategory> getFallbackCategories() => _cachedCategories;
 
   @override
-  List<MarketTickerItem> getFallbackMarkets() => _cachedMarkets;
+  MarketsReport? getCachedMarkets() => _cachedMarkets;
 
   @override
-  WeatherSnapshot getFallbackWeather(String city) =>
-      _weatherByCity[city] ?? MobileMockData.cityWeatherMap['New York']!;
+  WeatherReport? getCachedWeather(String city) => _weatherByCity[city];
 
   @override
   List<String> getFallbackTrendingTags() => _cachedTags;
@@ -1178,8 +1466,13 @@ class ApiNewsRepository implements NewsRepository {
   List<SponsoredAd> getFallbackAds() => _cachedAds;
 
   @override
-  StoryCluster getFallbackCluster() => _cachedClusters.first;
+  StoryCluster? getFallbackCluster() =>
+      _cachedClusters.isNotEmpty ? _cachedClusters.first : null;
 
   @override
-  List<TimelineEvent> getFallbackTimeline() => MobileMockData.clusterTimeline;
+  List<TimelineEvent> getFallbackTimeline() {
+    final cluster = getFallbackCluster();
+    if (cluster != null && cluster.timeline.isNotEmpty) return cluster.timeline;
+    return _servingSample ? MobileMockData.clusterTimeline : const [];
+  }
 }
