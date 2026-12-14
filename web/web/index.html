@@ -5,52 +5,34 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
   <meta name="description" content="ReadMore — Modern Intelligent News Aggregation Platform. Real-time updates, personalized feeds, full coverage, and market intelligence.">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
-  <meta name="theme-color" content="#0F172A">
+  <meta name="theme-color" content="#E8231A">
+  <meta name="color-scheme" content="light dark">
   <!-- Optional: populate content with your OAuth 2.0 Web Client ID for live Google Sign-In verification -->
   <meta name="google-signin-client_id" content="">
-  <title>ReadMore — Next-Gen News & Intelligence</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='16' fill='%23111111'/><text x='16' y='22' text-anchor='middle' fill='%23F4F3EE' font-size='18' font-family='Georgia,serif' font-weight='bold'>R</text></svg>">
+  <title>ReadMore — News, Fast</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%23E8231A'/><text x='16' y='22.5' text-anchor='middle' fill='%23FFFFFF' font-size='19' font-family='Arial,sans-serif' font-weight='800'>R</text></svg>">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
-  <!-- Historic Broadsheet Fonts: Newsreader (Editorial Serif), Playfair Display (Headlines), Cinzel (Monumental Masthead), UnifrakturMaguntia (Gothic Initial), Space Grotesk (Typeset Lead) -->
+  <!-- Inter (body) and Space Grotesk (display) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;0,6..72,800;1,6..72,400;1,6..72,600&family=Playfair+Display:ital,wght@0,600;0,700;0,800;0,900;1,600;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=UnifrakturMaguntia&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 
   <!-- Material Icons -->
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Round|Material+Icons+Outlined" rel="stylesheet">
 
+  <!--
+    Global styles. Colours, spacing and most motion are set on FlartDart
+    widgets (lib/core/theme). This sheet only covers what widget parameters
+    cannot: looping keyframes, :hover/:focus-visible states, scrollbars,
+    text selection and reduced-motion support.
+  -->
   <style>
     :root {
-      /* Broadsheet Century-Old Newspaper Monochrome Design Tokens */
-      --paper-cream: #F7F5F0;
-      --paper-white: #FFFFFF;
-      --paper-card: #FAF8F4;
-      --paper-border: #DCD8CE;
-      --paper-border-dark: #2A2B32;
-      
-      --ink-black: #111111;
-      --ink-charcoal: #25262B;
-      --ink-graphite: #4A4A48;
-      --ink-slate: #6E6C66;
-      --ink-muted: #8E8C85;
-      --ink-faint: #B5B3AC;
-
-      /* The Midnight Gazette (Dark Mode Broadsheet) */
-      --noir-bg: #0D0E11;
-      --noir-surface: #141519;
-      --noir-card: #1A1B20;
-      --noir-card-secondary: #212228;
-      --noir-border: #2D2E36;
-      --noir-text-primary: #F4F3EE;
-      --noir-text-secondary: #9E9C95;
-
-      /* Broadsheet Rules & Hairlines */
-      --double-rule: 3px double currentColor;
-      --hairline-rule: 1px solid currentColor;
-      --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.08);
-      --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.12);
-      --shadow-lg: 0 12px 28px rgba(0, 0, 0, 0.2);
+      --fire: #E8231A;
+      --fire-hover: #C9170F;
+      --fire-soft: rgba(232, 35, 26, 0.12);
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
     }
 
     * {
@@ -61,242 +43,157 @@
       -moz-osx-font-smoothing: grayscale;
     }
 
+    html { scroll-behavior: smooth; }
+
     html, body {
       max-width: 100%;
       overflow-x: hidden;
     }
 
     body {
-      font-family: 'Newsreader', 'Playfair Display', Georgia, 'Times New Roman', serif;
+      font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
       line-height: 1.55;
       text-rendering: optimizeLegibility;
+      transition: background-color 0.35s ease, color 0.35s ease;
     }
 
-    /* Broadsheet Typography Classes */
-    .headline-font {
-      font-family: 'Playfair Display', Georgia, serif;
-      letter-spacing: -0.015em;
+    /* Smooth light/dark switch for every surface */
+    body div, body span, body button, body input, body textarea {
+      transition-property: background-color, border-color, color, box-shadow, transform, opacity, margin;
+      transition-duration: 0.28s;
+      transition-timing-function: var(--ease-out);
     }
 
-    .masthead-font {
-      font-family: 'Cinzel', 'Playfair Display', Georgia, serif;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
+    ::selection { background: var(--fire); color: #fff; }
+
+    :focus-visible {
+      outline: 2px solid var(--fire) !important;
+      outline-offset: 2px;
+      border-radius: 6px;
     }
 
-    .gothic-crest {
-      font-family: 'UnifrakturMaguntia', serif;
-    }
+    a { color: inherit; }
 
-    .kicker-font {
-      font-family: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif;
-      text-transform: uppercase;
-      letter-spacing: 0.12em;
-    }
-
-    /* Broadsheet Double Hairline Rules */
-    .broadsheet-rule-top {
-      border-top: 3px double currentColor;
-    }
-
-    .broadsheet-rule-bottom {
-      border-bottom: 3px double currentColor;
-    }
-
-    .broadsheet-rule-both {
-      border-top: 3px double currentColor;
-      border-bottom: 1px solid currentColor;
-    }
-
-    /* Custom Scrollbar in Monochrome */
-    ::-webkit-scrollbar {
-      width: 7px;
-      height: 7px;
-    }
-    ::-webkit-scrollbar-track {
-      background: rgba(128, 128, 128, 0.1);
-    }
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb {
-      background: rgba(128, 128, 128, 0.4);
-      border-radius: 3px;
+      background: rgba(128, 128, 128, 0.35);
+      border-radius: 999px;
+      border: 3px solid transparent;
+      background-clip: content-box;
     }
-    ::-webkit-scrollbar-thumb:hover {
-      background: rgba(128, 128, 128, 0.7);
+    ::-webkit-scrollbar-thumb:hover { background: var(--fire); background-clip: content-box; }
+
+    /* Images zoom gently inside hovered cards */
+    [id^="card-"] img, [id^="hero-card-"] img, [id^="compact-card-"] img, .flart-ink-well img {
+      transition: transform 0.7s var(--ease-out) !important;
+    }
+    [id^="card-"]:hover img, [id^="hero-card-"]:hover img, [id^="compact-card-"]:hover img, .flart-ink-well:hover img {
+      transform: scale(1.06);
     }
 
-    /* Modern Monospace / Number Font */
-    .mono-font {
-      font-family: 'Space Grotesk', monospace;
-    }
+    /* Pills nudge up on hover, squash on press */
+    [id^="pill-"] { transition: transform 0.18s var(--ease-out), background-color 0.2s ease !important; }
+    [id^="pill-"]:hover { transform: translateY(-2px); }
+    [id^="pill-"]:active, button:active { transform: scale(0.96); }
 
-    /* Card Hover Animations in Monochrome */
-    .news-card-hover, [id^="card-"], [id^="hero-card-"], [id^="compact-card-"] {
-      transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.24s ease, border-color 0.24s ease !important;
-      cursor: pointer;
+    /* Live / breaking marker */
+    @keyframes rm-pulse {
+      0% { box-shadow: 0 0 0 0 rgba(232, 35, 26, 0.6); }
+      70% { box-shadow: 0 0 0 9px rgba(232, 35, 26, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(232, 35, 26, 0); }
     }
-    .news-card-hover:hover, [id^="card-"]:hover, [id^="hero-card-"]:hover {
-      transform: translateY(-4px);
-      box-shadow: 0 14px 28px -6px rgba(0, 0, 0, 0.22) !important;
-    }
-    [id^="compact-card-"]:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 8px 16px -4px rgba(0, 0, 0, 0.18) !important;
-    }
-
-    /* Image zoom on card hover */
-    .image-zoom-container {
-      overflow: hidden;
-      border-radius: 12px;
-    }
-    .image-zoom-container img, [id^="card-"] img, [id^="hero-card-"] img {
-      transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1) !important;
-    }
-    .news-card-hover:hover .image-zoom-container img, [id^="card-"]:hover img, [id^="hero-card-"]:hover img {
-      transform: scale(1.05);
-    }
-
-    /* Pulsing Reading Streak Flame */
-    @keyframes flame-pulse {
-      0%, 100% {
-        box-shadow: 0 0 8px rgba(245, 158, 11, 0.25);
-        transform: scale(1);
-      }
-      50% {
-        box-shadow: 0 0 18px rgba(245, 158, 11, 0.55);
-        transform: scale(1.04);
-      }
-    }
-    #reading-streak-badge {
-      animation: flame-pulse 2.2s infinite ease-in-out;
-    }
-    #reading-streak-badge:hover {
-      transform: scale(1.08);
-    }
-
-    /* Audio Waveform Bounce */
-    @keyframes audio-wave-bounce {
-      0%, 100% {
-        height: 4px;
-        opacity: 0.5;
-      }
-      50% {
-        height: 18px;
-        opacity: 1;
-      }
-    }
-
-    /* Interactive Pill Tap Bounce */
-    .interactive-pill, [id^="pill-"] {
-      transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease !important;
-    }
-    .interactive-pill:hover, [id^="pill-"]:hover {
-      transform: translateY(-2px);
-    }
-    .interactive-pill:active, [id^="pill-"]:active {
-      transform: scale(0.92);
-    }
-
-    /* Modal Spring Entrance */
-    @keyframes spring-modal-in {
-      0% {
-        opacity: 0;
-        transform: translateY(30px) scale(0.95);
-      }
-      100% {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-      }
-    }
-    .modal-spring-enter, #reader-modal-dialog {
-      animation: spring-modal-in 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
-
-    /* Side Nav Floating Pill Hover */
-    .side-nav-pill {
-      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
-    }
-    .side-nav-pill:hover {
-      transform: scale(1.1);
-      box-shadow: 0 8px 20px rgba(59, 130, 246, 0.4) !important;
-    }
-
-    /* Pulsing Breaking News Dot */
-    @keyframes pulse-red {
-      0% {
-        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
-      }
-      70% {
-        box-shadow: 0 0 0 10px rgba(239, 68, 68, 0);
-      }
-      100% {
-        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
-      }
-    }
+    .rm-pulse, .live-dot { animation: rm-pulse 1.8s infinite; }
     .live-dot {
-      display: inline-block;
-      width: 8px;
-      height: 8px;
-      background-color: var(--accent-red);
-      border-radius: 50%;
-      animation: pulse-red 1.8s infinite;
-      margin-right: 6px;
+      display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+      background: var(--fire); margin-right: 6px;
     }
 
-    /* Shimmer Skeleton Animation */
+    /* Endless headline ticker */
+    @keyframes rm-marquee {
+      from { transform: translateX(0); }
+      to { transform: translateX(-50%); }
+    }
+    .rm-marquee { display: inline-flex; white-space: nowrap; animation: rm-marquee 45s linear infinite; }
+    .rm-marquee:hover { animation-play-state: paused; }
+
+    /* Underline that grows from the left (nav links) */
+    .rm-underline { position: relative; }
+    .rm-underline::after {
+      content: ''; position: absolute; left: 0; right: 0; bottom: -6px; height: 2px;
+      background: var(--fire); transform: scaleX(0); transform-origin: left;
+      transition: transform 0.3s var(--ease-out);
+    }
+    .rm-underline:hover::after, .rm-underline.is-active::after { transform: scaleX(1); }
+
+    /* Shimmering fire gradient text (logo, hero kicker) */
+    @keyframes rm-shine { to { background-position: 200% center; } }
+    .rm-fire-text {
+      background: linear-gradient(90deg, #FF6A1F, #E8231A, #FF8A3D, #E8231A, #FF6A1F);
+      background-size: 200% auto;
+      -webkit-background-clip: text; background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: rm-shine 6s linear infinite;
+    }
+
+    /* Skeleton loading */
     @keyframes shimmer {
       0% { background-position: -400px 0; }
       100% { background-position: 400px 0; }
     }
     .shimmer {
-      background: linear-gradient(90deg, #182234 25%, #253348 50%, #182234 75%);
+      background: linear-gradient(90deg, rgba(128,128,128,0.10) 25%, rgba(128,128,128,0.22) 50%, rgba(128,128,128,0.10) 75%);
       background-size: 800px 100%;
-      animation: shimmer 1.5s infinite;
+      animation: shimmer 1.4s infinite;
     }
 
-    /* Image zoom on card hover */
-    .image-zoom-container {
-      overflow: hidden;
-      border-radius: 12px;
-    }
-    .image-zoom-container img {
-      transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    .news-card-hover:hover .image-zoom-container img {
-      transform: scale(1.05);
+    /* Audio waveform */
+    @keyframes audio-wave-bounce {
+      0%, 100% { height: 4px; opacity: 0.5; }
+      50% { height: 18px; opacity: 1; }
     }
 
-    /* Stretched Global Header Search Bar */
+    /* Reading streak flame */
+    @keyframes flame-pulse {
+      0%, 100% { box-shadow: 0 0 8px rgba(232, 35, 26, 0.25); transform: scale(1); }
+      50% { box-shadow: 0 0 20px rgba(232, 35, 26, 0.55); transform: scale(1.04); }
+    }
+    #reading-streak-badge { animation: flame-pulse 2.2s infinite ease-in-out; }
+
+    /* Modal entrance */
+    @keyframes spring-modal-in {
+      0% { opacity: 0; transform: translateY(24px) scale(0.96); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .modal-spring-enter, #reader-modal-dialog, #subscription-modal-dialog,
+    #interests-modal-dialog, #notifications-popover-dialog {
+      animation: spring-modal-in 0.38s var(--ease-out) both;
+    }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    /* Header search stretches */
     #header-search-container,
     #header-search-container > div,
     #header-search-container > div > div {
-      width: 100% !important;
-      display: flex !important;
-      flex: 1 1 100% !important;
+      width: 100% !important; display: flex !important; flex: 1 1 100% !important;
     }
-    #header-search-container input {
-      width: 100% !important;
+    #header-search-container input { width: 100% !important; }
+
+    /* Glassy sticky header */
+    #rm-header {
+      position: sticky; top: 0; z-index: 50;
+      backdrop-filter: saturate(160%) blur(14px);
+      -webkit-backdrop-filter: saturate(160%) blur(14px);
     }
 
-    /* Modal Backdrop Blur */
-    .modal-overlay {
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background: rgba(0, 0, 0, 0.75);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      z-index: 1000;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      animation: fadeIn 0.2s ease-out;
-    }
-
-    @keyframes fadeIn {
-      from { opacity: 0; transform: scale(0.97); }
-      to { opacity: 1; transform: scale(1); }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+        scroll-behavior: auto !important;
+      }
     }
   </style>
 

@@ -1,4 +1,5 @@
 import 'package:flartdart/flartdart.dart';
+import '../theme/app_theme.dart';
 import '../../viewmodels/news_app_viewmodel.dart';
 import '../config/app_config.dart';
 
@@ -25,7 +26,7 @@ class LiveDataNote extends StatelessWidget {
         fontFamily: 'Space Grotesk',
         fontStyle: italic ? FontStyle.italic : FontStyle.normal,
         letterSpacing: 0.02,
-        color: isDarkMode ? const FlartColor('#8E8C85') : const FlartColor('#666666'),
+        color: AppPalette.of(isDarkMode).textMuted,
       ),
     );
   }
@@ -96,10 +97,10 @@ class FeedStatusBanner extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: showSample ? const FlartColor('#111111') : FlartColors.white,
-                  borderRadius: BorderRadius.circular(2),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
                 child: FDText(
-                  vm.isRetrying ? 'RETRYING…' : (showSample ? 'TRY LIVE DATA' : 'RETRY'),
+                  vm.isRetrying ? 'Retrying…' : (showSample ? 'Try live data' : 'RETRY'),
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w900,

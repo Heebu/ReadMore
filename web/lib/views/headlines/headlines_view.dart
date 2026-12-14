@@ -51,7 +51,7 @@ class HeadlinesView extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     SectionHeader(
-                      title: 'Top Global Headlines',
+                      title: 'Top stories',
                       isDarkMode: vm.isDarkMode,
                       trailing: const FDText(
                         '● Live Updates Every 5m',
@@ -112,7 +112,7 @@ class HeadlinesView extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SectionHeader(
-                title: 'Top Global Headlines',
+                title: 'Top stories',
                 isDarkMode: vm.isDarkMode,
               ),
               const FDSizedBox(height: 12),
@@ -148,7 +148,7 @@ class HeadlinesView extends StatelessWidget {
     if (vm.isInitialLoading) {
       return const EmptyStateWidget(
         emoji: '⏳',
-        title: 'Loading the latest dispatches…',
+        title: 'Loading the latest stories…',
         description: 'Fetching stories from the ReadMore newsroom.',
       );
     }
@@ -163,8 +163,8 @@ class HeadlinesView extends StatelessWidget {
     }
     return EmptyStateWidget(
       emoji: '📰',
-      title: 'No dispatches in this section yet',
-      description: 'Try another category or view Top Global Headlines.',
+      title: 'No stories in this section yet',
+      description: 'Try another category or go back to top stories.',
       actionLabel: 'Back to Top Stories',
       onAction: () => vm.setSelectedCategory('top'),
     );
@@ -189,40 +189,39 @@ class HeadlinesView extends StatelessWidget {
     );
   }
 
+  /// Material icon per category, shown in the filter pill.
   String _getCategoryEmoji(String slug) {
     switch (slug.toLowerCase()) {
-      case 'top':
-        return '✦';
       case 'for_you':
       case 'for-you':
-        return '❖';
+        return 'auto_awesome';
       case 'local':
-        return '§';
+        return 'location_on';
       case 'world':
       case 'international':
-        return '⊕';
+        return 'public';
       case 'tech':
-        return '⚙';
+        return 'memory';
       case 'business':
-        return '▲';
+        return 'trending_up';
       case 'sports':
-        return '⚔';
+        return 'sports_soccer';
       case 'entertainment':
-        return '❦';
+        return 'movie';
       case 'science':
-        return '⚛';
+        return 'science';
       case 'health':
-        return '✚';
+        return 'favorite';
       case 'lifestyle':
-        return '❧';
+        return 'spa';
       case 'gists':
-        return '❝';
+        return 'forum';
       case 'food':
-        return '♨';
+        return 'restaurant';
       case 'opinion':
-        return '✒';
+        return 'edit_note';
       default:
-        return '✦';
+        return 'bolt';
     }
   }
 }

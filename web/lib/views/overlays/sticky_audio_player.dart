@@ -1,9 +1,12 @@
 import 'package:flartdart/flartdart.dart';
-import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/motion_widgets.dart';
 import '../../core/widgets/audio_waveform_visualizer.dart';
 import '../../viewmodels/news_app_viewmodel.dart';
+import 'overlay_kit.dart';
 
-/// Persistent bottom sticky player for the daily morning intelligence briefing podcast.
+/// Persistent bottom player for the daily morning briefing podcast: a
+/// floating frosted bar with a fire-red play button and progress track.
 class StickyAudioPlayer extends StatelessWidget {
   final NewsAppViewModel vm;
   final bool isMobile;
@@ -16,139 +19,223 @@ class StickyAudioPlayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppPalette.of(vm.isDarkMode);
+    final progress = vm.briefingProgress.clamp(0.0, 1.0);
+
     return FDContainer(
       id: 'sticky-audio-player',
-      cssStyle: const {
+      cssStyle: {
         'position': 'fixed',
-        'bottom': '0',
-        'left': '0',
-        'right': '0',
-        'width': '100%',
-        'max-width': '100%',
+        'bottom': isMobile ? '8px' : '16px',
+        'left': '50%',
+        'transform': 'translateX(-50%)',
+        'width': isMobile ? 'calc(100% - 16px)' : 'min(980px, calc(100% - 32px))',
         'box-sizing': 'border-box',
         'z-index': '900',
       },
-      decoration: BoxDecoration(
-        color: vm.isDarkMode ? AppColors.darkRibbon : AppColors.lightCard,
-        border: const Border(top: BorderSide(color: AppColors.primaryBlueLight, width: 1.5)),
-        boxShadow: const [
-          BoxShadow(color: FlartColor('rgba(0, 0, 0, 0.5)'), blurRadius: 20, offset: Offset(0, -4)),
-        ],
-      ),
-      padding: EdgeInsets.symmetric(horizontal: isMobile ? 12 : 24, vertical: isMobile ? 10 : 12),
-      child: FDRow(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(
-              child: FDRow(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  FDGestureDetector(
-                    key: const ValueKey('sticky-briefing-toggle'),
-                    onTap: () => vm.toggleBriefingPlaying(),
-                    child: FDContainer(
-                      width: isMobile ? 36 : 40,
-                      height: isMobile ? 36 : 40,
-                      cssStyle: const {'flex-shrink': '0'},
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryBlue,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: FDCenter(
-                        child: FDIcon(
-                          icon: vm.isBriefingPlaying ? FDIcons.pause : FDIcons.play_arrow,
-                          size: isMobile ? 18 : 20,
-                          color: FlartColors.white,
-                          semanticLabel: vm.isBriefingPlaying ? 'Pause morning briefing' : 'Play morning briefing',
-                        ),
-                      ),
-                    ),
+      child: Reveal(
+        offsetY: 40,
+        child: FDContainer(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: vm.isDarkMode ? const FlartColor('rgba(24, 24, 24, 0.86)') : const FlartColor('rgba(255, 255, 255, 0.88)'),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: p.border, width: 1),
+            boxShadow: p.liftShadow,
+          ),
+          // FlartDart has no blur parameter: frosted glass via CSS.
+          cssStyle: const {
+            'backdrop-filter': 'blur(16px) saturate(160%)',
+            '-webkit-backdrop-filter': 'blur(16px) saturate(160%)',
+          },
+          child: FDColumn(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Thin progress line across the top on mobile.
+              if (isMobile)
+                FDContainer(
+                  height: 3,
+                  decoration: BoxDecoration(color: p.surfaceAlt),
+                  child: FDContainer(
+                    height: 3,
+                    decoration: BoxDecoration(gradient: p.fireGradient),
+                    cssStyle: {
+                      'width': '${(progress * 100).toStringAsFixed(1)}%',
+                      'transition': 'width 0.4s ease-out',
+                    },
                   ),
-                  FDSizedBox(width: isMobile ? 10 : 14),
-                  Expanded(
-                    child: FDColumn(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        FDText(
-                          'ReadMore Morning Intelligence Briefing',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: isMobile ? 12 : 13,
-                            fontWeight: FontWeight.bold,
-                            color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                ),
+              FDContainer(
+                padding: EdgeInsets.symmetric(horizontal: isMobile ? 12 : 18, vertical: isMobile ? 10 : 12),
+                child: FDRow(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  spacing: isMobile ? 10 : 16,
+                  children: [
+                    _PlayButton(
+                      key: const ValueKey('sticky-briefing-toggle'),
+                      palette: p,
+                      isPlaying: vm.isBriefingPlaying,
+                      size: isMobile ? 40 : 46,
+                      onTap: () => vm.toggleBriefingPlaying(),
+                    ),
+                    Expanded(
+                      child: FDColumn(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 2,
+                        cssStyle: const {'min-width': '0'},
+                        children: [
+                          FDRow(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            spacing: 8,
+                            children: [
+                              if (vm.isBriefingPlaying) LiveDot(palette: p, size: 7),
+                              Expanded(
+                                child: FDText(
+                                  'Morning briefing',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: isMobile ? 14 : 15,
+                                    fontWeight: FontWeight.w700,
+                                    fontFamily: AppFonts.display,
+                                    letterSpacing: -0.01,
+                                    color: p.text,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                        FDText(
-                          isMobile
-                              ? 'Ep #142 • 5m • ${vm.briefingElapsedFormatted}'
-                              : 'Episode #142 • 5 mins • AI Voice Synthesized',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 11, color: FlartColors.grey),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (!isMobile) ...[
-                    const FDSizedBox(width: 14),
-                    AudioWaveformVisualizer(isPlaying: vm.isBriefingPlaying),
-                  ],
-                ],
-              ),
-            ),
-            if (!isMobile)
-              FDRow(
-                children: [
-                  FDText(
-                    vm.briefingElapsedFormatted,
-                    style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
-                  ),
-                  const FDSizedBox(width: 8),
-                  FDContainer(
-                    width: 220,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: vm.isDarkMode
-                          ? const FlartColor('rgba(255, 255, 255, 0.2)')
-                          : const FlartColor('rgba(0, 0, 0, 0.14)'),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                    child: FDAlign(
-                      alignment: Alignment.centerLeft,
-                      child: FDContainer(
-                        width: (220 * vm.briefingProgress).clamp(4.0, 220.0),
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryBlue,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
+                          FDText(
+                            isMobile
+                                ? 'Ep 142 · 5 min · ${vm.briefingElapsedFormatted}'
+                                : 'Episode 142 · 5 min · AI-narrated',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12, fontFamily: AppFonts.body, color: p.textMuted),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                  const FDSizedBox(width: 8),
-                  FDText(
-                    vm.briefingTotalFormatted,
-                    style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
-                  ),
-                  const FDSizedBox(width: 14),
-                ],
-              )
-            else
-              const FDSizedBox(width: 8),
-            FDGestureDetector(
-              key: const ValueKey('sticky-briefing-close'),
-              onTap: () => vm.closeBottomBriefing(),
-              child: const FDIcon(
-                icon: FDIcons.close,
-                size: 20,
-                color: FlartColors.grey,
-                semanticLabel: 'Close morning briefing',
+                    if (!isMobile) ...[
+                      AudioWaveformVisualizer(isPlaying: vm.isBriefingPlaying, color: p.accent),
+                      FDRow(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        spacing: 10,
+                        children: [
+                          _time(p, vm.briefingElapsedFormatted),
+                          FDContainer(
+                            width: 220,
+                            height: 5,
+                            decoration: BoxDecoration(
+                              color: p.surfaceAlt,
+                              borderRadius: BorderRadius.circular(AppRadius.pill),
+                            ),
+                            child: FDContainer(
+                              height: 5,
+                              decoration: BoxDecoration(
+                                gradient: p.fireGradient,
+                                borderRadius: BorderRadius.circular(AppRadius.pill),
+                              ),
+                              cssStyle: {
+                                'width': '${(progress * 100).clamp(2.0, 100.0).toStringAsFixed(1)}%',
+                                'transition': 'width 0.4s ease-out',
+                              },
+                            ),
+                          ),
+                          _time(p, vm.briefingTotalFormatted),
+                        ],
+                      ),
+                    ],
+                    RoundIconButton(
+                      key: const ValueKey('sticky-briefing-close'),
+                      palette: p,
+                      size: 34,
+                      onTap: () => vm.closeBottomBriefing(),
+                      semanticLabel: 'Close morning briefing',
+                    ),
+                  ],
+                ),
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _time(AppPalette p, String text) => FDText(
+        text,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+          fontFamily: AppFonts.display,
+          color: p.textMuted,
+        ),
+      );
+}
+
+/// Fire-red play/pause button that grows and glows on hover.
+class _PlayButton extends StatefulWidget {
+  const _PlayButton({
+    required this.palette,
+    required this.isPlaying,
+    required this.size,
+    required this.onTap,
+    super.key,
+  });
+
+  final AppPalette palette;
+  final bool isPlaying;
+  final double size;
+  final VoidCallback onTap;
+
+  @override
+  State<_PlayButton> createState() => _PlayButtonState();
+}
+
+class _PlayButtonState extends State<_PlayButton> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.palette;
+    return FDInkWell(
+      onTap: widget.onTap,
+      onHover: (h) {
+        if (h != _hover) setState(() => _hover = h);
+      },
+      hoverColor: FlartColors.transparent,
+      splashColor: FlartColors.transparent,
+      borderRadius: BorderRadius.circular(AppRadius.pill),
+      child: AnimatedScale(
+        scale: _hover ? 1.08 : 1,
+        duration: AppMotion.fast,
+        curve: Curves.fastOutSlowIn,
+        child: FDAnimatedContainer(
+          duration: AppMotion.medium,
+          width: widget.size,
+          height: widget.size,
+          decoration: BoxDecoration(
+            color: _hover ? p.accentHover : p.accent,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            boxShadow: p.accentGlow,
+          ),
+          child: FDCenter(
+            child: FDIcon(
+              icon: widget.isPlaying ? FDIcons.pause : FDIcons.play_arrow,
+              size: widget.size * 0.5,
+              color: p.onAccent,
+              semanticLabel: widget.isPlaying ? 'Pause morning briefing' : 'Play morning briefing',
             ),
-          ],
+          ),
+        ),
       ),
     );
   }
 }
+
+/// Keeps `overlay_kit.dart` import meaningful for shared tokens.
+// ignore: unused_element
+FlartColor _unused(AppPalette p) => positiveSoft(p);

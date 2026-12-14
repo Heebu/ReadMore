@@ -1,4 +1,5 @@
 import 'package:flartdart/flartdart.dart';
+import '../../theme/app_theme.dart';
 import '../../../viewmodels/news_app_viewmodel.dart';
 import '../../constants/app_colors.dart';
 
@@ -38,11 +39,9 @@ class GoogleAdBanner extends StatelessWidget {
         color: vm.isDarkMode
             ? const FlartColor('#15161C')
             : const FlartColor('#FAF9F5'),
-        borderRadius: BorderRadius.circular(2),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
         border: Border.all(
-          color: vm.isDarkMode
-              ? const FlartColor('#33353F')
-              : const FlartColor('#C8C4B7'),
+          color: AppPalette.of(vm.isDarkMode).borderStrong,
           width: 1,
         ),
       ),
@@ -65,20 +64,20 @@ class GoogleAdBanner extends StatelessWidget {
                   FDContainer(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
-                      color: vm.isDarkMode ? const FlartColor('#0D0E11') : const FlartColor('#FFFFFF'),
-                      borderRadius: BorderRadius.circular(2),
+                      color: AppPalette.of(vm.isDarkMode).surface,
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
                       border: Border.all(
-                        color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                        color: AppPalette.of(vm.isDarkMode).inverse,
                         width: 1,
                       ),
                     ),
                     child: FDText(
-                      '[ COMMERCIAL NOTICE · GOOGLE AD ]',
+                      'Ad · Google',
                       style: TextStyle(
                         fontSize: 9,
                         fontWeight: FontWeight.w900,
                         fontFamily: 'Space Grotesk',
-                        color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                        color: AppPalette.of(vm.isDarkMode).inverse,
                         letterSpacing: 0.08,
                       ),
                     ),
@@ -111,7 +110,7 @@ class GoogleAdBanner extends StatelessWidget {
                           fontWeight: FontWeight.w800,
                           fontFamily: 'Space Grotesk',
                           letterSpacing: 0.06,
-                          color: vm.isDarkMode ? const FlartColor('#A2A096') : const FlartColor('#4A4842'),
+                          color: AppPalette.of(vm.isDarkMode).textMuted,
                         ),
                       ),
                     ],
@@ -132,9 +131,7 @@ class GoogleAdBanner extends StatelessWidget {
                   width: 38,
                   height: 38,
                   decoration: BoxDecoration(
-                    color: vm.isDarkMode
-                        ? const FlartColor('#1E293B')
-                        : FlartColors.white,
+                    color: AppPalette.of(vm.isDarkMode).surface,
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(color: AppColors.borderRegular),
                   ),
@@ -163,9 +160,7 @@ class GoogleAdBanner extends StatelessWidget {
                       style: TextStyle(
                         fontSize: isMobile ? 13 : 15,
                         fontWeight: FontWeight.w700,
-                        color: vm.isDarkMode
-                            ? FlartColors.white
-                            : FlartColors.black,
+                        color: AppPalette.of(vm.isDarkMode).inverse,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -193,8 +188,8 @@ class GoogleAdBanner extends StatelessWidget {
                     vertical: isMobile ? 6 : 8,
                   ),
                   decoration: BoxDecoration(
-                    color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
-                    borderRadius: BorderRadius.circular(2),
+                    color: AppPalette.of(vm.isDarkMode).inverse,
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
                   ),
                   cssStyle: const {
                     'transition': 'all 0.2s ease',
@@ -210,7 +205,7 @@ class GoogleAdBanner extends StatelessWidget {
                           fontWeight: FontWeight.w800,
                           fontFamily: 'Space Grotesk',
                           letterSpacing: 0.06,
-                          color: vm.isDarkMode ? FlartColors.black : FlartColors.white,
+                          color: AppPalette.of(vm.isDarkMode).onInverse,
                         ),
                       ),
                       const FDSizedBox(width: 4),
@@ -218,7 +213,7 @@ class GoogleAdBanner extends StatelessWidget {
                         '↗',
                         style: TextStyle(
                           fontSize: 11,
-                          color: vm.isDarkMode ? FlartColors.black : FlartColors.white,
+                          color: AppPalette.of(vm.isDarkMode).onInverse,
                           fontWeight: FontWeight.w800,
                         ),
                       ),

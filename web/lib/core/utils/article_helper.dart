@@ -192,7 +192,7 @@ List<String> _splitSentences(String text) {
 String _formatCategoryLabel(String category) {
   switch (category.toLowerCase()) {
     case 'top':
-      return 'Top Global Headlines';
+      return 'Top stories';
     case 'international':
       return 'World & International';
     case 'tech':

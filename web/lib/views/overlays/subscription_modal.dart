@@ -1,4 +1,5 @@
 import 'package:flartdart/flartdart.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/utils/web_dom_helper.dart';
 import '../../viewmodels/news_app_viewmodel.dart';
@@ -86,10 +87,10 @@ class _SubscriptionModalState extends State<SubscriptionModal> {
           children: [
             FDContainer(
               decoration: BoxDecoration(
-                color: vm.isDarkMode ? const FlartColor('#111217') : const FlartColor('#F7F5F0'),
-                borderRadius: BorderRadius.circular(4),
+                color: AppPalette.of(vm.isDarkMode).bg,
+                borderRadius: BorderRadius.circular(AppRadius.sm),
                 border: Border.all(
-                  color: vm.isDarkMode ? const FlartColor('#33353F') : const FlartColor('#C8C4B7'),
+                  color: AppPalette.of(vm.isDarkMode).borderStrong,
                   width: 1,
                 ),
                 boxShadow: const [
@@ -135,16 +136,16 @@ class _SubscriptionModalState extends State<SubscriptionModal> {
                                   FDContainer(
                                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                     decoration: BoxDecoration(
-                                      color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
-                                      borderRadius: BorderRadius.circular(2),
+                                      color: AppPalette.of(vm.isDarkMode).accent,
+                                      borderRadius: BorderRadius.circular(AppRadius.sm),
                                     ),
                                     child: FDText(
-                                      '✦ PRO ACCESS ✦',
+                                      'PRO ACCESS',
                                       style: TextStyle(
                                         fontSize: 10,
                                         fontWeight: FontWeight.w900,
                                         fontFamily: 'Space Grotesk',
-                                        color: vm.isDarkMode ? FlartColors.black : FlartColors.white,
+                                        color: AppPalette.of(vm.isDarkMode).onAccent,
                                         letterSpacing: 0.1,
                                       ),
                                     ),
@@ -154,7 +155,7 @@ class _SubscriptionModalState extends State<SubscriptionModal> {
                                     style: TextStyle(
                                       fontSize: widget.isMobile ? 16 : 18,
                                       fontWeight: FontWeight.w800,
-                                      color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                                      color: AppPalette.of(vm.isDarkMode).inverse,
                                     ),
                                   ),
                                 ],
@@ -248,8 +249,8 @@ class _SubscriptionModalState extends State<SubscriptionModal> {
                       width: double.infinity,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       decoration: BoxDecoration(
-                        color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
-                        borderRadius: BorderRadius.circular(2),
+                        color: AppPalette.of(vm.isDarkMode).accent,
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
                       ),
                       cssStyle: const {
                         'cursor': 'pointer',
@@ -257,13 +258,13 @@ class _SubscriptionModalState extends State<SubscriptionModal> {
                       },
                       child: FDCenter(
                         child: FDText(
-                          'AUTHORIZE PRO SUBSCRIPTION',
+                          'Start Pro',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w900,
                             fontFamily: 'Space Grotesk',
                             letterSpacing: 0.08,
-                            color: vm.isDarkMode ? FlartColors.black : FlartColors.white,
+                            color: AppPalette.of(vm.isDarkMode).onAccent,
                           ),
                         ),
                       ),
@@ -315,7 +316,7 @@ class _SubscriptionModalState extends State<SubscriptionModal> {
         decoration: BoxDecoration(
           color: _selectedPlan == 'annual'
               ? const FlartColor('rgba(139, 92, 246, 0.12)')
-              : (vm.isDarkMode ? AppColors.darkSurface : AppColors.lightSurface),
+              : (AppPalette.of(vm.isDarkMode).surface),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: _selectedPlan == 'annual' ? AppColors.accentPurple : AppColors.borderRegular,
@@ -333,7 +334,7 @@ class _SubscriptionModalState extends State<SubscriptionModal> {
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
                     color: AppColors.accentAmber,
-                    borderRadius: BorderRadius.circular(4),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
                   ),
                   child: const FDText(
                     'SAVE 18%',
@@ -366,7 +367,7 @@ class _SubscriptionModalState extends State<SubscriptionModal> {
         decoration: BoxDecoration(
           color: _selectedPlan == 'monthly'
               ? const FlartColor('rgba(139, 92, 246, 0.12)')
-              : (vm.isDarkMode ? AppColors.darkSurface : AppColors.lightSurface),
+              : (AppPalette.of(vm.isDarkMode).surface),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: _selectedPlan == 'monthly' ? AppColors.accentPurple : AppColors.borderRegular,
@@ -402,7 +403,7 @@ class _SubscriptionModalState extends State<SubscriptionModal> {
         decoration: BoxDecoration(
           color: isSelected
               ? AppColors.primaryBlueSubtle
-              : (widget.vm.isDarkMode ? AppColors.darkSurface : AppColors.lightSurface),
+              : (AppPalette.of(widget.vm.isDarkMode).surface),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
             color: isSelected ? AppColors.primaryBlue : AppColors.borderRegular,

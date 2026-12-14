@@ -120,3 +120,25 @@ void stopEventPropagation(dynamic event) {
     }
   } catch (_) {}
 }
+
+const _themeKey = 'readmore_theme';
+
+/// The reader's saved light/dark choice, else the device's
+/// `prefers-color-scheme` setting.
+bool? readThemePreference() {
+  try {
+    final saved = web.window.localStorage.getItem(_themeKey);
+    if (saved == 'dark') return true;
+    if (saved == 'light') return false;
+    return web.window.matchMedia('(prefers-color-scheme: dark)').matches;
+  } catch (_) {
+    return null;
+  }
+}
+
+void writeThemePreference(bool isDark) {
+  try {
+    web.window.localStorage.setItem(_themeKey, isDark ? 'dark' : 'light');
+    web.document.documentElement?.setAttribute('data-theme', isDark ? 'dark' : 'light');
+  } catch (_) {}
+}

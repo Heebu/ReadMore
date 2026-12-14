@@ -1,4 +1,5 @@
 import 'package:flartdart/flartdart.dart';
+import '../theme/app_theme.dart';
 import '../utils/web_dom_helper.dart';
 
 /// Reliable DOM-preserving text input for FlartDart.
@@ -27,6 +28,15 @@ class AppTextField extends StatefulWidget {
   final Widget? prefixIcon;
   final Widget? suffixIcon;
 
+  /// Border colour while the field has focus. Defaults to fire red.
+  final FlartColor? focusColor;
+
+  /// Soft ring drawn around the field while focused.
+  final FlartColor? focusRingColor;
+
+  /// Placeholder text colour.
+  final FlartColor? placeholderColor;
+
   const AppTextField({
     this.value,
     this.initialValue,
@@ -47,6 +57,9 @@ class AppTextField extends StatefulWidget {
     this.borderRadius,
     this.prefixIcon,
     this.suffixIcon,
+    this.focusColor,
+    this.focusRingColor,
+    this.placeholderColor,
     super.key,
   });
 
@@ -84,14 +97,17 @@ class _AppTextFieldState extends State<AppTextField> {
     final isMultiline = widget.maxLines != null && widget.maxLines! > 1;
     final effectiveFillColor = widget.backgroundColor ?? theme.cardColor;
     final effectiveBorderColor = widget.borderColor ?? theme.dividerColor;
-    final effectiveRadius = BorderRadius.circular(widget.borderRadius ?? 4.0);
+    final effectiveRadius = BorderRadius.circular(widget.borderRadius ?? AppRadius.sm + 2);
     final effectivePadding = widget.padding ??
         EdgeInsets.only(
-          left: widget.prefixIcon != null ? 40 : 12,
-          right: widget.suffixIcon != null ? 40 : 12,
-          top: 10,
-          bottom: 10,
+          left: widget.prefixIcon != null ? 42 : 14,
+          right: widget.suffixIcon != null ? 42 : 14,
+          top: 11,
+          bottom: 11,
         );
+    final focusColor = widget.focusColor ?? AppPalette.light.accent;
+    final focusRing = widget.focusRingColor ?? const FlartColor('rgba(232, 35, 26, 0.16)');
+    final wrapperId = 'wrap_$_inputId';
 
     final type = widget.obscureText
         ? 'password'
@@ -109,7 +125,7 @@ class _AppTextFieldState extends State<AppTextField> {
       'outline': 'none',
       'width': '100%',
       'background': 'transparent',
-      'font-family': widget.style?.fontFamily ?? 'inherit',
+      'font-family': widget.style?.fontFamily ?? AppFonts.body,
       'resize': isMultiline ? 'vertical' : 'none',
     };
 
@@ -154,14 +170,27 @@ class _AppTextFieldState extends State<AppTextField> {
       },
     );
 
+    // FlartDart has no focus-state styling parameter, so the red focus border
+    // and ring come from a small scoped :focus-within rule. Pure CSS, so
+    // focusing never triggers a rebuild of the input.
+    final focusCss = '#$wrapperId:focus-within{'
+        'border-color:$focusColor !important;'
+        'box-shadow:0 0 0 4px $focusRing !important;}'
+        '#$wrapperId input::placeholder,#$wrapperId textarea::placeholder{'
+        'color:${widget.placeholderColor ?? const FlartColor('#9A9A9A')};opacity:1;}';
+
     return FDContainer(
+      id: wrapperId,
       width: double.infinity,
       decoration: BoxDecoration(
         color: effectiveFillColor,
         borderRadius: effectiveRadius,
         border: Border.all(color: effectiveBorderColor, width: 1),
       ),
-      cssStyle: const {'width': '100%'},
+      cssStyle: const {
+        'width': '100%',
+        'transition': 'border-color 160ms ease-out, box-shadow 160ms ease-out, background-color 160ms ease-out',
+      },
       child: FDStack(
         cssStyle: const {'width': '100%'},
         children: [
@@ -180,6 +209,11 @@ class _AppTextFieldState extends State<AppTextField> {
               bottom: 0,
               child: FDCenter(child: widget.suffixIcon!),
             ),
+          FDElement(
+            tag: 'style',
+            key: ValueKey('style_$_inputId'),
+            textContent: focusCss,
+          ),
         ],
       ),
     );

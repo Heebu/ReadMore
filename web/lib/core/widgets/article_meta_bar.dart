@@ -1,9 +1,9 @@
 import 'package:flartdart/flartdart.dart';
 import 'package:news_models/news_models.dart';
-import '../constants/app_colors.dart';
+import '../theme/app_theme.dart';
 
-/// Reusable publisher metadata bar with favicon, publisher name, timestamp,
-/// and optional category and reading-time indicator.
+/// Publisher line: favicon, source name, relative time, and optional read time
+/// and category tag.
 class ArticleMetaBar extends StatelessWidget {
   final NewsSource source;
   final String timestamp;
@@ -24,71 +24,109 @@ class ArticleMetaBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final iconSize = isCompact ? 14.0 : 16.0;
-    final fontSize = isCompact ? 11.0 : 12.0;
+    final p = AppPalette.of(isDarkMode);
+    final iconSize = isCompact ? 16.0 : 18.0;
+    final fontSize = isCompact ? 12.0 : 13.0;
+    final mutedStyle = TextStyle(
+      fontSize: fontSize,
+      fontFamily: AppFonts.body,
+      color: p.textMuted,
+    );
+
+    Widget dot() => FDContainer(
+          width: 3,
+          height: 3,
+          decoration: BoxDecoration(
+            color: p.textSubtle,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+          ),
+        );
 
     return FDWrap(
-      spacing: 6,
+      spacing: 7,
       runSpacing: 4,
       crossAxisAlignment: WrapCrossAlignment.center,
       cssStyle: const {'max-width': '100%'},
       children: [
-        // Source Favicon
-        FDImage.network(
-          source.iconUrl,
-          width: iconSize,
-          height: iconSize,
-          borderRadius: BorderRadius.circular(3),
-          fit: BoxFit.cover,
-        ),
-
-        // Source Name
+        SourceAvatar(source: source, size: iconSize, isDarkMode: isDarkMode),
         FDText(
           source.name,
           style: TextStyle(
             fontSize: fontSize,
-            fontWeight: FontWeight.w700,
-            color: AppColors.primaryBlue,
+            fontWeight: FontWeight.w600,
+            fontFamily: AppFonts.body,
+            color: p.text,
           ),
         ),
-
-        // Relative Timestamp
-        FDText(
-          '• $timestamp',
-          style: TextStyle(
-            fontSize: fontSize,
-            color: AppColors.textMuted,
-          ),
-        ),
-
-        // Optional Read Time
-        if (readTimeMinutes != null)
-          FDText(
-            '• ${readTimeMinutes}m read',
-            style: TextStyle(
-              fontSize: fontSize,
-              color: AppColors.textMuted,
-            ),
-          ),
-
-        // Optional Category Badge
+        dot(),
+        FDText(timestamp, style: mutedStyle),
+        if (readTimeMinutes != null) ...[
+          dot(),
+          FDText('$readTimeMinutes min read', style: mutedStyle),
+        ],
         if (category != null)
           FDContainer(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
             decoration: BoxDecoration(
-              color: isDarkMode ? AppColors.borderSubtle : AppColors.lightNav,
-              borderRadius: BorderRadius.circular(6),
+              color: p.accentSoft,
+              borderRadius: BorderRadius.circular(AppRadius.pill),
             ),
             child: FDText(
-              category!.toUpperCase(),
+              _sentence(category!),
               style: TextStyle(
-                fontSize: 9,
-                fontWeight: FontWeight.w800,
-                color: isDarkMode ? AppColors.textSecondary : const FlartColor('#475569'),
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                fontFamily: AppFonts.body,
+                color: p.accent,
               ),
             ),
           ),
       ],
+    );
+  }
+
+  static String _sentence(String s) {
+    final t = s.replaceAll('_', ' ').trim();
+    if (t.isEmpty) return t;
+    return t[0].toUpperCase() + t.substring(1).toLowerCase();
+  }
+}
+
+/// Round publisher favicon; falls back to the source's initial when the
+/// source has no icon.
+class SourceAvatar extends StatelessWidget {
+  final NewsSource source;
+  final double size;
+  final bool isDarkMode;
+
+  const SourceAvatar({required this.source, required this.isDarkMode, this.size = 16, super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(isDarkMode);
+    final url = source.iconUrl;
+    final hasIcon = url != null && url.isNotEmpty;
+    final initial = source.name.trim().isEmpty ? '?' : source.name.trim()[0].toUpperCase();
+    return FDContainer(
+      width: size,
+      height: size,
+      clipBehavior: Clip.antiAlias,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: hasIcon ? p.surfaceAlt : p.inverse,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: hasIcon
+          ? FDImage.network(url, width: size, height: size, fit: BoxFit.cover)
+          : FDText(
+              initial,
+              style: TextStyle(
+                fontSize: size * 0.55,
+                fontWeight: FontWeight.w700,
+                fontFamily: AppFonts.display,
+                color: p.onInverse,
+              ),
+            ),
     );
   }
 }

@@ -1,12 +1,13 @@
 import 'package:flartdart/flartdart.dart';
-import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/motion_widgets.dart';
 import '../../core/widgets/empty_state_widget.dart';
-import '../../core/widgets/filter_chip_pill.dart';
 import '../../viewmodels/news_app_viewmodel.dart';
+import '../for_you/page_kit.dart';
 import '../headlines/widgets/articles_grid.dart';
 
-/// My Library view organizing saved bookmarks, read-later queue with estimated reading
-/// time calculation, and reading history with clean-state actions.
+/// Saved: bookmarks, the read-later queue (with total reading time) and
+/// reading history.
 class LibraryView extends StatelessWidget {
   final NewsAppViewModel vm;
   final bool isMobile;
@@ -21,10 +22,11 @@ class LibraryView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppPalette.of(vm.isDarkMode);
     final tabs = [
-      {'id': 'bookmarks', 'name': 'Bookmarks', 'count': vm.bookmarkedIds.length, 'icon': '📌'},
-      {'id': 'read_later', 'name': 'Read Later Queue', 'count': vm.readLaterIds.length, 'icon': '⏳'},
-      {'id': 'history', 'name': 'Reading History', 'count': vm.readingHistoryIds.length, 'icon': '🕒'},
+      ('bookmarks', 'Bookmarks', vm.bookmarkedIds.length, 'bookmark'),
+      ('read_later', 'Read later', vm.readLaterIds.length, 'schedule'),
+      ('history', 'History', vm.readingHistoryIds.length, 'history'),
     ];
 
     final displayed = vm.libraryArticles;
@@ -34,120 +36,117 @@ class LibraryView extends StatelessWidget {
     return FDColumn(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Sub-tabs Header
-        FDWrap(
-          alignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          runSpacing: 8,
-          cssStyle: const {'width': '100%', 'max-width': '100%'},
-          children: [
-            FDWrap(
-              spacing: 4,
-              runSpacing: 8,
-              children: tabs.map((t) {
-                return FilterChipPill(
-                  label: t['name'] as String,
-                  iconOrEmoji: t['icon'] as String,
-                  badge: '${t['count']}',
-                  isSelected: vm.libraryTab == t['id'],
-                  onTap: () => vm.setLibraryTab(t['id'] as String),
-                  isDarkMode: vm.isDarkMode,
-                );
-              }).toList(),
-            ),
-
-            if (vm.libraryTab == 'history' && vm.readingHistoryIds.isNotEmpty)
-              FDGestureDetector(
-                onTap: () => vm.clearReadingHistory(),
-                child: const FDText(
-                  'Clear History',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.bearRed),
-                ),
-              ),
-          ],
+        PageIntro(
+          palette: p,
+          isMobile: isMobile,
+          eyebrow: 'Your library',
+          title: 'Saved',
+          subtitle: 'Bookmarks, your read-later queue and everything you have read recently.',
         ),
         const FDSizedBox(height: 20),
 
-        // Guest Archive Notice
-        if (!vm.isAuthenticated) ...[
-          FDContainer(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: vm.isDarkMode ? const FlartColor('#17181F') : const FlartColor('#EFECE4'),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppColors.borderRegular, width: 1),
-            ),
-            child: FDRow(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                const Expanded(
-                  child: FDText(
-                    'Guest Archive — Sign in to permanently sync bookmarks, queue, and reading history across devices.',
-                    style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                  ),
+        // Tabs + clear history
+        Reveal(
+          index: 1,
+          child: FDWrap(
+            alignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 10,
+            runSpacing: 10,
+            cssStyle: const {'width': '100%', 'max-width': '100%'},
+            children: [
+              FDContainer(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: p.surfaceAlt,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
-                const FDSizedBox(width: 12),
-                FDGestureDetector(
-                  onTap: () => vm.openAuthModal(tab: 'signin'),
-                  child: FDContainer(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                    child: FDText(
-                      'SIGN IN',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                        fontFamily: 'Space Grotesk',
-                        color: vm.isDarkMode ? FlartColors.black : FlartColors.white,
+                cssStyle: const {'max-width': '100%', 'overflow-x': 'auto'},
+                child: FDRow(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 4,
+                  children: [
+                    for (final (id, name, count, icon) in tabs)
+                      SelectChip(
+                        label: name,
+                        icon: icon,
+                        badge: '$count',
+                        dense: isMobile,
+                        selected: vm.libraryTab == id,
+                        palette: p,
+                        onTap: () => vm.setLibraryTab(id),
                       ),
-                    ),
-                  ),
+                  ],
                 ),
-              ],
+              ),
+              if (vm.libraryTab == 'history' && vm.readingHistoryIds.isNotEmpty)
+                FireButton(
+                  label: 'Clear history',
+                  icon: 'delete_sweep',
+                  variant: FireButtonVariant.ghost,
+                  dense: true,
+                  palette: p,
+                  onPressed: () => vm.clearReadingHistory(),
+                ),
+            ],
+          ),
+        ),
+        const FDSizedBox(height: 20),
+
+        // Guest notice
+        if (!vm.isAuthenticated) ...[
+          Reveal(
+            index: 2,
+            child: NoticeBanner(
+              palette: p,
+              icon: 'cloud_sync',
+              text: 'You are browsing as a guest. Sign in to keep your bookmarks, queue and history in sync across devices.',
+              action: FireButton(
+                label: 'Sign in',
+                dense: true,
+                palette: p,
+                onPressed: () => vm.openAuthModal(tab: 'signin'),
+              ),
             ),
           ),
           const FDSizedBox(height: 16),
         ],
 
-        // Read Later Time Calculator Banner
-        if (vm.libraryTab == 'read_later' && displayed.isNotEmpty)
-          FDContainer(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: const FlartColor('rgba(139, 92, 246, 0.15)'),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const FlartColor('rgba(139, 92, 246, 0.3)'), width: 1),
-            ),
-            child: FDRow(
-              children: [
-                const FDText('⏱️ ', style: TextStyle(fontSize: 16)),
-                FDText(
-                  'Estimated Total Reading Time: ~$totalReadingMinutes ${totalReadingMinutes == 1 ? 'minute' : 'minutes'} across ${displayed.length} ${displayed.length == 1 ? 'article' : 'articles'}.',
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: FlartColor('#C4B5FD')),
-                ),
-              ],
+        // Read-later total time
+        if (vm.libraryTab == 'read_later' && displayed.isNotEmpty) ...[
+          Reveal(
+            index: 2,
+            child: NoticeBanner(
+              palette: p,
+              icon: 'timer',
+              accent: true,
+              text: 'About $totalReadingMinutes ${totalReadingMinutes == 1 ? 'minute' : 'minutes'} of reading across '
+                  '${displayed.length} ${displayed.length == 1 ? 'article' : 'articles'}.',
             ),
           ),
-        const FDSizedBox(height: 20),
+          const FDSizedBox(height: 16),
+        ],
+        const FDSizedBox(height: 4),
 
-        // Items Grid or Empty State
+        // Saved items or empty state
         if (displayed.isEmpty)
-          EmptyStateWidget(
-            emoji: '📭',
-            title: vm.libraryTab == 'bookmarks'
-                ? 'No bookmarks saved yet'
-                : (vm.libraryTab == 'read_later' ? 'Your Read Later queue is empty' : 'No reading history yet'),
-            description: 'Save articles while browsing to read them anytime, anywhere.',
-            actionLabel: 'Explore Top Stories',
-            onAction: () => vm.setActiveScreen('headlines'),
+          Reveal(
+            index: 3,
+            child: EmptyStateWidget(
+              emoji: '📭',
+              title: vm.libraryTab == 'bookmarks'
+                  ? 'No bookmarks yet'
+                  : (vm.libraryTab == 'read_later' ? 'Your read-later queue is empty' : 'No reading history yet'),
+              description: 'Save stories while you browse and they will be waiting for you here.',
+              actionLabel: 'Browse top stories',
+              onAction: () => vm.setActiveScreen('headlines'),
+            ),
           )
         else
-          ArticlesGrid(articles: displayed, columns: isMobile ? 1 : 2, vm: vm),
+          Reveal(
+            index: 3,
+            child: ArticlesGrid(articles: displayed, columns: isMobile ? 1 : 2, vm: vm),
+          ),
       ],
     );
   }

@@ -1,7 +1,9 @@
 import 'package:flartdart/flartdart.dart';
-import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/motion_widgets.dart';
 import '../../core/utils/web_dom_helper.dart';
 import '../../viewmodels/news_app_viewmodel.dart';
+import 'overlay_kit.dart';
 
 /// Modal for choosing edition and geographic region.
 class EditionModal extends StatefulWidget {
@@ -41,6 +43,7 @@ class _EditionModalState extends State<EditionModal> {
   @override
   Widget build(BuildContext context) {
     final vm = widget.vm;
+    final p = AppPalette.of(vm.isDarkMode);
     final editions = [
       {'name': 'United States', 'code': 'US', 'flag': '🇺🇸'},
       {'name': 'United Kingdom', 'code': 'UK', 'flag': '🇬🇧'},
@@ -50,135 +53,90 @@ class _EditionModalState extends State<EditionModal> {
       {'name': 'European Union', 'code': 'EU', 'flag': '🇪🇺'},
     ];
 
-    return FDContainer(
-      onClick: () => vm.closeEditionModal(),
-      decoration: const BoxDecoration(color: FlartColor('rgba(0, 0, 0, 0.85)')),
-      cssStyle: const {
-        'position': 'fixed',
-        'top': '0',
-        'left': '0',
-        'right': '0',
-        'bottom': '0',
-        'z-index': '1000',
-        'overflow-y': 'auto',
-      },
-      child: FDCenter(
-        cssStyle: const {
-          'height': 'auto',
-          'min-height': '100%',
-          'align-items': 'safe center',
-        },
-        child: FDElement(
-          tag: 'div',
-          id: 'edition-modal-dialog',
-          attributes: const {
-            'role': 'dialog',
-            'aria-modal': 'true',
-            'aria-label': 'Select Edition & Region',
-          },
-          styles: {
-            'box-sizing': 'border-box',
-            'width': widget.isMobile ? 'calc(100% - 16px)' : 'min(420px, calc(100% - 48px))',
-            'max-width': 'calc(100vw - 16px)',
-            'min-width': '0',
-            'margin': widget.isMobile ? '8px auto' : '24px auto',
-            'cursor': 'default',
-          },
-          events: {
-            'click': (dynamic e) => stopEventPropagation(e),
-          },
-          children: [
-            FDContainer(
-              decoration: BoxDecoration(
-                color: vm.isDarkMode ? AppColors.darkCard : AppColors.lightCard,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.borderRegular, width: 1),
-              ),
-              cssStyle: const {'width': '100%', 'max-width': '100%', 'min-width': '0', 'box-sizing': 'border-box'},
-              child: FDConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
-                cssStyle: const {'width': '100%', 'max-width': '100%', 'min-width': '0'},
-                child: FDContainer(
-                  padding: EdgeInsets.all(widget.isMobile ? 16 : 24),
-                  cssStyle: const {
-                    'width': '100%',
-                    'max-width': '100%',
-                    'min-width': '0',
-                    'box-sizing': 'border-box',
-                  },
-                  child: FDColumn(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    cssStyle: const {'width': '100%', 'min-width': '0', 'max-width': '100%'},
-                    children: [
-                      FDRow(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          const Expanded(
-                            child: FDText('Select Edition & Region', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                          ),
-                          const FDSizedBox(width: 8),
-                          FDGestureDetector(
-                            key: const ValueKey('edition-close-btn'),
-                            onTap: () => vm.closeEditionModal(),
-                            child: const FDIcon(
-                              icon: FDIcons.close,
-                              size: 20,
-                              color: FlartColors.grey,
-                              semanticLabel: 'Close edition selector',
-                            ),
-                          ),
-                        ],
-                      ),
-                      const FDSizedBox(height: 16),
+    return ModalShell(
+      palette: p,
+      dialogId: 'edition-modal-dialog',
+      ariaLabel: 'Choose your edition',
+      onDismiss: () => vm.closeEditionModal(),
+      maxWidth: 440,
+      isMobile: widget.isMobile,
+      padding: EdgeInsets.all(widget.isMobile ? 20 : 28),
+      child: FDColumn(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        cssStyle: const {'width': '100%', 'min-width': '0', 'max-width': '100%'},
+        children: [
+          DialogHeader(
+            palette: p,
+            isMobile: widget.isMobile,
+            eyebrow: Eyebrow('Edition', palette: p, accent: true),
+            title: 'Choose your edition',
+            subtitle: 'Pick the region whose news you want to see first.',
+            onClose: () => vm.closeEditionModal(),
+            closeLabel: 'Close edition selector',
+            closeKey: const ValueKey('edition-close-btn'),
+          ),
+          const FDSizedBox(height: 22),
+          FDColumn(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 10,
+            children: [
+              for (var i = 0; i < editions.length; i++)
+                Reveal(
+                  index: i,
+                  offsetY: 12,
+                  child: _editionTile(vm, p, editions[i]),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
-                      FDColumn(
-                        children: editions.map((ed) {
-                          final isSelected = vm.selectedEdition == ed['name'];
-
-                          return FDGestureDetector(
-                            onTap: () => vm.setSelectedEdition(ed['name']!),
-                            child: FDContainer(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? AppColors.primaryBlueSubtle
-                                    : (vm.isDarkMode ? AppColors.borderSubtle : AppColors.lightSurface),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: isSelected ? AppColors.primaryBlue : AppColors.borderSubtle,
-                                  width: 1,
-                                ),
-                              ),
-                              child: FDRow(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  FDRow(
-                                    children: [
-                                      FDText(ed['flag']!, style: const TextStyle(fontSize: 18)),
-                                      const FDSizedBox(width: 10),
-                                      FDText(ed['name']!, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-                                    ],
-                                  ),
-                                  if (isSelected)
-                                    const FDText(
-                                      '✓',
-                                      style: TextStyle(fontSize: 14, color: AppColors.primaryBlueLight, fontWeight: FontWeight.bold),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                    ],
+  Widget _editionTile(NewsAppViewModel vm, AppPalette p, Map<String, String> ed) {
+    final isSelected = vm.selectedEdition == ed['name'];
+    return SelectableTile(
+      palette: p,
+      selected: isSelected,
+      onTap: () => vm.setSelectedEdition(ed['name']!),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: FDRow(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        spacing: 12,
+        children: [
+          FDContainer(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: p.surfaceAlt,
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+            ),
+            child: FDCenter(child: FDText(ed['flag']!, style: const TextStyle(fontSize: 19))),
+          ),
+          Expanded(
+            child: FDColumn(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 2,
+              children: [
+                FDText(
+                  ed['name']!,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    fontFamily: AppFonts.display,
+                    letterSpacing: -0.01,
+                    color: isSelected ? p.accent : p.text,
                   ),
                 ),
-              ),
+                FDText(
+                  ed['code']!,
+                  style: TextStyle(fontSize: 12, fontFamily: AppFonts.body, color: p.textMuted),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+          CheckBadge(palette: p, checked: isSelected),
+        ],
       ),
     );
   }

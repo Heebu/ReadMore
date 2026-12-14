@@ -1,14 +1,15 @@
 import 'package:flartdart/flartdart.dart';
-import '../../core/constants/app_colors.dart';
-import '../../core/widgets/filter_chip_pill.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/motion_widgets.dart';
 import '../../core/widgets/live_data_status.dart';
 import '../../core/widgets/market_quote_card.dart';
 import '../../core/widgets/section_header.dart';
 import '../../viewmodels/news_app_viewmodel.dart';
+import '../for_you/page_kit.dart';
 import '../headlines/widgets/articles_grid.dart';
 
-/// Markets & Financial Hub view displaying real-time tickers, sector switchers,
-/// watchlist management, and business intelligence reporting.
+/// Markets: sector switcher, delayed quote cards with watchlist toggles and
+/// business news.
 class MarketsView extends StatelessWidget {
   final NewsAppViewModel vm;
   final bool isMobile;
@@ -23,69 +24,103 @@ class MarketsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppPalette.of(vm.isDarkMode);
     final sectorTabs = ['All', 'Indices', 'Crypto', 'Tech Equities', 'Commodities', 'Currencies'];
     final items = vm.marketTickers;
 
     return FDColumn(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Sector Switcher Ribbon
-        FDSingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: FDRow(
-            children: sectorTabs.map((sector) {
-              return FilterChipPill(
-                label: sector,
-                isSelected: vm.selectedMarketSector == sector,
-                activeColor: AppColors.bullGreen,
-                onTap: () => vm.setSelectedMarketSector(sector),
-                isDarkMode: vm.isDarkMode,
-              );
-            }).toList(),
-          ),
+        PageIntro(
+          palette: p,
+          isMobile: isMobile,
+          leading: LiveDot(palette: p),
+          eyebrow: 'Delayed quotes',
+          title: 'Markets',
+          subtitle: 'Indices, crypto, equities, commodities and currencies, plus the business stories moving them.',
         ),
-        const FDSizedBox(height: 24),
+        const FDSizedBox(height: 20),
 
-        // Live Market Movers Cards Grid (real, delayed quotes only)
+        // Sector switcher
+        ChipScroller(
+          children: [
+            for (final sector in sectorTabs)
+              SelectChip(
+                label: sector,
+                selected: vm.selectedMarketSector == sector,
+                palette: p,
+                onTap: () => vm.setSelectedMarketSector(sector),
+              ),
+          ],
+        ),
+        const FDSizedBox(height: 20),
+
+        // Quote cards (real, delayed quotes only)
         if (items.isEmpty)
-          LiveDataNote(
-            text: vm.marketsState == WidgetLoadState.loading
-                ? 'Loading market data…'
-                : (vm.marketsState == WidgetLoadState.unavailable
-                    ? 'Market data unavailable right now.'
-                    : 'No quotes available for this sector right now.'),
-            isDarkMode: vm.isDarkMode,
-            italic: true,
+          Reveal(
+            index: 1,
+            child: SectionCard(
+              palette: p,
+              padding: const EdgeInsets.all(20),
+              child: FDRow(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                spacing: 14,
+                children: [
+                  IconBadge(icon: 'show_chart', palette: p),
+                  Expanded(
+                    child: LiveDataNote(
+                      text: vm.marketsState == WidgetLoadState.loading
+                          ? 'Loading market data…'
+                          : (vm.marketsState == WidgetLoadState.unavailable
+                              ? 'Market data unavailable right now.'
+                              : 'No quotes available for this sector right now.'),
+                      isDarkMode: vm.isDarkMode,
+                      italic: true,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         FDWrap(
           spacing: 16,
           runSpacing: 16,
           cssStyle: const {'width': '100%', 'max-width': '100%'},
-          children: items.map((m) {
-            return MarketQuoteCard(
-              item: m,
-              vm: vm,
-              width: isMobile ? null : (isTablet ? 280 : 320),
-            );
-          }).toList(),
+          children: [
+            for (var i = 0; i < items.length; i++)
+              Reveal(
+                index: i,
+                child: MarketQuoteCard(
+                  item: items[i],
+                  vm: vm,
+                  width: isMobile ? null : (isTablet ? 280 : 320),
+                ),
+              ),
+          ],
         ),
         if (items.isNotEmpty && vm.marketsAttribution != null) ...[
           const FDSizedBox(height: 12),
           LiveDataNote(text: vm.marketsAttribution!, isDarkMode: vm.isDarkMode),
         ],
-        const FDSizedBox(height: 32),
+        const FDSizedBox(height: 36),
 
-        // Financial News Feed
-        SectionHeader(
-          title: 'Financial & Business Intelligence',
-          accentColor: AppColors.bullGreen,
-          isDarkMode: vm.isDarkMode,
+        // Business news
+        Reveal(
+          index: 2,
+          child: SectionHeader(
+            title: 'Business news',
+            accentColor: p.accent,
+            isDarkMode: vm.isDarkMode,
+          ),
         ),
         const FDSizedBox(height: 16),
-        ArticlesGrid(
-          articles: vm.marketArticles,
-          columns: isMobile ? 1 : 2,
-          vm: vm,
+        Reveal(
+          index: 3,
+          child: ArticlesGrid(
+            articles: vm.marketArticles,
+            columns: isMobile ? 1 : 2,
+            vm: vm,
+          ),
         ),
       ],
     );

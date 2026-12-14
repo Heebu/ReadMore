@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flartdart/flartdart.dart';
+import '../core/utils/web_dom_helper.dart';
 import 'package:news_models/news_models.dart';
 import '../data/mock_data.dart';
 import '../data/services/news_service.dart';
@@ -1734,11 +1735,13 @@ class NewsAppViewModel extends ChangeNotifier {
   // ==========================================
   // THEME
   // ==========================================
-  bool _isDarkMode = true;
+  // Saved choice, else the device's light/dark setting (dark off the web).
+  bool _isDarkMode = readThemePreference() ?? true;
   bool get isDarkMode => _isDarkMode;
 
   void toggleDarkMode() {
     _isDarkMode = !_isDarkMode;
+    writeThemePreference(_isDarkMode);
     if (_currentUser != null) {
       _currentUser = _currentUser!.copyWith(
         preferences: _currentUser!.preferences.copyWith(darkMode: _isDarkMode),

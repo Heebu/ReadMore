@@ -1,4 +1,6 @@
 import 'package:flartdart/flartdart.dart';
+import 'package:read_more_web/core/theme/app_theme.dart';
+import 'package:read_more_web/core/theme/motion_widgets.dart';
 import 'package:read_more_web/core/utils/web_dom_helper.dart';
 import 'package:read_more_web/core/widgets/app_footer.dart';
 import 'package:read_more_web/core/widgets/app_header.dart';
@@ -78,14 +80,15 @@ class _ReadMoreAppState extends State<ReadMoreApp> {
         final isTablet = media.isMedium;
 
         return FDMaterialApp(
-          title: 'ReadMore — Global News & Intelligence',
+          title: 'ReadMore — News, Fast',
           favicon:
-              'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="16" fill="%23111111"/><text x="16" y="22" text-anchor="middle" fill="%23F4F3EE" font-size="18" font-family="Georgia,serif" font-weight="bold">R</text></svg>',
+              'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="%23E8231A"/><text x="16" y="22.5" text-anchor="middle" fill="%23FFFFFF" font-size="19" font-family="Arial,sans-serif" font-weight="800">R</text></svg>',
           debugShowCheckedModeBanner: false,
           home: FDScaffold(
             cssStyle: {
-              'background': vm.isDarkMode ? '#0D0E11' : '#F7F5F0',
-              'color': vm.isDarkMode ? '#F4F3EE' : '#111111',
+              'background': vm.isDarkMode ? '#080808' : '#F6F6F6',
+              'color': vm.isDarkMode ? '#F5F5F5' : '#0B0B0B',
+              'font-family': "'Inter', system-ui, sans-serif",
               'width': '100%',
               'max-width': '100%',
             },
@@ -120,7 +123,13 @@ class _ReadMoreAppState extends State<ReadMoreApp> {
                           horizontal: isMobile ? 12 : (isTablet ? 20 : 28),
                           vertical: 24,
                         ),
-                        child: _buildActiveView(vm, isMobile, isTablet),
+                        // New key per section, so each switch replays the entrance.
+                        child: Reveal(
+                          key: ValueKey('screen-${vm.activeScreen}'),
+                          offsetY: 14,
+                          duration: AppMotion.slow,
+                          child: _buildActiveView(vm, isMobile, isTablet),
+                        ),
                       ),
 
                       // 6. Technology-free Editorial Footer

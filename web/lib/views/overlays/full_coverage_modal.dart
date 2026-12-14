@@ -1,4 +1,5 @@
 import 'package:flartdart/flartdart.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/utils/web_dom_helper.dart';
 import '../../viewmodels/news_app_viewmodel.dart';
@@ -61,8 +62,8 @@ class _FullCoverageModalState extends State<FullCoverageModal> {
           child: FDContainer(
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              color: vm.isDarkMode ? const FlartColor('#15161C') : const FlartColor('#FFFFFF'),
-              borderRadius: BorderRadius.circular(3),
+              color: AppPalette.of(vm.isDarkMode).surface,
+              borderRadius: BorderRadius.circular(AppRadius.sm),
             ),
             child: FDColumn(
               mainAxisSize: MainAxisSize.min,
@@ -73,7 +74,7 @@ class _FullCoverageModalState extends State<FullCoverageModal> {
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
                     fontFamily: 'Space Grotesk',
-                    color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                    color: AppPalette.of(vm.isDarkMode).inverse,
                   ),
                 ),
                 const FDSizedBox(height: 12),
@@ -131,7 +132,7 @@ class _FullCoverageModalState extends State<FullCoverageModal> {
           children: [
             FDContainer(
               decoration: BoxDecoration(
-                color: vm.isDarkMode ? AppColors.darkCard : AppColors.lightCard,
+                color: AppPalette.of(vm.isDarkMode).surface,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(color: AppColors.primaryBlueLight, width: 1.5),
               ),
@@ -211,7 +212,7 @@ class _FullCoverageModalState extends State<FullCoverageModal> {
                               margin: const EdgeInsets.only(bottom: 12),
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: vm.isDarkMode ? AppColors.borderSubtle : AppColors.lightSurface,
+                                color: AppPalette.of(vm.isDarkMode).surfaceAlt,
                                 borderRadius: BorderRadius.circular(10),
                                 border: const Border(left: BorderSide(color: AppColors.primaryBlue, width: 3)),
                               ),

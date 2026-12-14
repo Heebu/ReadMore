@@ -1,4 +1,5 @@
 import 'package:flartdart/flartdart.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/utils/web_dom_helper.dart';
 import '../../core/widgets/app_text_field.dart';
@@ -118,10 +119,10 @@ class _AuthModalState extends State<AuthModal> {
             'role': 'dialog',
             'aria-modal': 'true',
             'aria-label': isForgot
-                ? 'Recover Subscriber Access'
+                ? 'Reset your password'
                 : isSignIn
                     ? 'Sign In to ReadMore'
-                    : 'Subscriber Registration',
+                    : 'Create your account',
           },
           styles: {
             'box-sizing': 'border-box',
@@ -137,10 +138,10 @@ class _AuthModalState extends State<AuthModal> {
           children: [
             FDContainer(
               decoration: BoxDecoration(
-                color: vm.isDarkMode ? const FlartColor('#111217') : const FlartColor('#F7F5F0'),
-                borderRadius: BorderRadius.circular(4),
+                color: AppPalette.of(vm.isDarkMode).bg,
+                borderRadius: BorderRadius.circular(AppRadius.sm),
                 border: Border.all(
-                  color: vm.isDarkMode ? const FlartColor('#33353F') : const FlartColor('#C8C4B7'),
+                  color: AppPalette.of(vm.isDarkMode).borderStrong,
                   width: 1,
                 ),
                 boxShadow: const [
@@ -191,7 +192,7 @@ class _AuthModalState extends State<AuthModal> {
                                     height: 32,
                                     cssStyle: const {'flex-shrink': '0'},
                                     decoration: BoxDecoration(
-                                      color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                                      color: AppPalette.of(vm.isDarkMode).accent,
                                       shape: BoxShape.circle,
                                     ),
                                     child: FDCenter(
@@ -200,8 +201,8 @@ class _AuthModalState extends State<AuthModal> {
                                         style: TextStyle(
                                           fontSize: 16,
                                           fontWeight: FontWeight.w900,
-                                          fontFamily: 'Cinzel',
-                                          color: vm.isDarkMode ? FlartColors.black : FlartColors.white,
+                                          fontFamily: 'Space Grotesk',
+                                          color: AppPalette.of(vm.isDarkMode).onAccent,
                                         ),
                                       ),
                                     ),
@@ -210,15 +211,15 @@ class _AuthModalState extends State<AuthModal> {
                                   Expanded(
                                     child: FDText(
                                       isForgot
-                                          ? 'Recover Subscriber Access'
+                                          ? 'Reset your password'
                                           : isSignIn
                                               ? 'Sign In to ReadMore'
-                                              : 'Subscriber Registration',
+                                              : 'Create your account',
                                       style: TextStyle(
                                         fontSize: widget.isMobile ? 16 : 18,
                                         fontWeight: FontWeight.w900,
-                                        fontFamily: 'Playfair Display',
-                                        color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                                        fontFamily: 'Space Grotesk',
+                                        color: AppPalette.of(vm.isDarkMode).inverse,
                                       ),
                                     ),
                                   ),
@@ -245,7 +246,7 @@ class _AuthModalState extends State<AuthModal> {
 
                         FDText(
                           isForgot
-                              ? 'Request a 6-digit security verification code to reset your subscriber passphrase.'
+                              ? 'We will send you a 6-digit code to reset your password.'
                               : isSignIn
                                   ? 'Access your synced reading streak, saved stories, and personalized topic intelligence.'
                                   : 'Create your free account to personalize your feed, bookmark stories, and tune recommendations.',
@@ -263,7 +264,7 @@ class _AuthModalState extends State<AuthModal> {
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
                               color: const FlartColor('rgba(239, 68, 68, 0.14)'),
-                              borderRadius: BorderRadius.circular(4),
+                              borderRadius: BorderRadius.circular(AppRadius.sm),
                               border: Border.all(color: const FlartColor('rgba(239, 68, 68, 0.45)')),
                             ),
                             child: FDText(
@@ -282,7 +283,7 @@ class _AuthModalState extends State<AuthModal> {
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
                               color: const FlartColor('rgba(16, 185, 129, 0.14)'),
-                              borderRadius: BorderRadius.circular(4),
+                              borderRadius: BorderRadius.circular(AppRadius.sm),
                               border: Border.all(color: const FlartColor('rgba(16, 185, 129, 0.45)')),
                             ),
                             child: FDColumn(
@@ -322,10 +323,10 @@ class _AuthModalState extends State<AuthModal> {
                             child: FDContainer(
                               padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
                               decoration: BoxDecoration(
-                                color: vm.isDarkMode ? const FlartColor('#1E293B') : FlartColors.white,
+                                color: AppPalette.of(vm.isDarkMode).surface,
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
-                                  color: vm.isDarkMode ? AppColors.borderRegular : const FlartColor('#CBD5E1'),
+                                  color: AppPalette.of(vm.isDarkMode).borderStrong,
                                   width: 1,
                                 ),
                               ),
@@ -341,7 +342,7 @@ class _AuthModalState extends State<AuthModal> {
                                     height: 20,
                                     decoration: BoxDecoration(
                                       color: const FlartColor('#4285F4'),
-                                      borderRadius: BorderRadius.circular(4),
+                                      borderRadius: BorderRadius.circular(AppRadius.sm),
                                     ),
                                     child: const FDCenter(
                                       child: FDText(
@@ -360,7 +361,7 @@ class _AuthModalState extends State<AuthModal> {
                                     style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w700,
-                                      color: vm.isDarkMode ? FlartColors.white : const FlartColor('#1E293B'),
+                                      color: AppPalette.of(vm.isDarkMode).text,
                                     ),
                                   ),
                                 ],
@@ -413,7 +414,7 @@ class _AuthModalState extends State<AuthModal> {
                                           fontSize: 14,
                                           fontWeight: isSignIn ? FontWeight.w800 : FontWeight.w600,
                                           color: isSignIn
-                                              ? (vm.isDarkMode ? FlartColors.white : FlartColors.black)
+                                              ? (AppPalette.of(vm.isDarkMode).inverse)
                                               : AppColors.textMuted,
                                         ),
                                       ),
@@ -442,7 +443,7 @@ class _AuthModalState extends State<AuthModal> {
                                           fontSize: 14,
                                           fontWeight: isSignUp ? FontWeight.w800 : FontWeight.w600,
                                           color: isSignUp
-                                              ? (vm.isDarkMode ? FlartColors.white : FlartColors.black)
+                                              ? (AppPalette.of(vm.isDarkMode).inverse)
                                               : AppColors.textMuted,
                                         ),
                                       ),
@@ -466,7 +467,7 @@ class _AuthModalState extends State<AuthModal> {
                               value: _displayName,
                               placeholder: 'Your full name',
                               ariaLabel: 'Full Name',
-                              backgroundColor: vm.isDarkMode ? AppColors.darkInput : AppColors.lightInput,
+                              backgroundColor: AppPalette.of(vm.isDarkMode).surfaceAlt,
                               borderColor: AppColors.borderRegular,
                               borderRadius: 10,
                               onChanged: (val) => _displayName = val,
@@ -510,7 +511,7 @@ class _AuthModalState extends State<AuthModal> {
                             placeholder: isSignUp ? 'you@example.com' : 'name@example.com',
                             ariaLabel: 'Email Address',
                             keyboardType: TextInputType.email,
-                            backgroundColor: vm.isDarkMode ? AppColors.darkInput : AppColors.lightInput,
+                            backgroundColor: AppPalette.of(vm.isDarkMode).surfaceAlt,
                             borderColor: AppColors.borderRegular,
                             borderRadius: 10,
                             onChanged: (val) => _email = val,
@@ -553,7 +554,7 @@ class _AuthModalState extends State<AuthModal> {
                             placeholder: isSignUp ? 'At least 8 characters' : '••••••••',
                             ariaLabel: 'Password',
                             obscureText: true,
-                            backgroundColor: vm.isDarkMode ? AppColors.darkInput : AppColors.lightInput,
+                            backgroundColor: AppPalette.of(vm.isDarkMode).surfaceAlt,
                             borderColor: AppColors.borderRegular,
                             borderRadius: 10,
                             onChanged: (val) => _password = val,
@@ -569,8 +570,8 @@ class _AuthModalState extends State<AuthModal> {
                               width: double.infinity,
                               padding: const EdgeInsets.symmetric(vertical: 12),
                               decoration: BoxDecoration(
-                                color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
-                                borderRadius: BorderRadius.circular(2),
+                                color: AppPalette.of(vm.isDarkMode).accent,
+                                borderRadius: BorderRadius.circular(AppRadius.sm),
                               ),
                               cssStyle: const {
                                 'cursor': 'pointer',
@@ -579,16 +580,16 @@ class _AuthModalState extends State<AuthModal> {
                               child: FDCenter(
                                 child: FDText(
                                   vm.isAuthLoading
-                                      ? 'VERIFYING CREDENTIALS...'
+                                      ? 'Signing in…'
                                       : isSignIn
-                                          ? 'SIGN IN'
-                                          : 'CREATE SUBSCRIBER ACCOUNT',
+                                          ? 'Sign in'
+                                          : 'Create account',
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w900,
                                     fontFamily: 'Space Grotesk',
                                     letterSpacing: 0.08,
-                                    color: vm.isDarkMode ? FlartColors.black : FlartColors.white,
+                                    color: AppPalette.of(vm.isDarkMode).onAccent,
                                   ),
                                 ),
                               ),
@@ -607,7 +608,7 @@ class _AuthModalState extends State<AuthModal> {
                             placeholder: 'you@example.com',
                             ariaLabel: 'Account Email',
                             keyboardType: TextInputType.email,
-                            backgroundColor: vm.isDarkMode ? AppColors.darkInput : AppColors.lightInput,
+                            backgroundColor: AppPalette.of(vm.isDarkMode).surfaceAlt,
                             borderColor: AppColors.borderRegular,
                             borderRadius: 10,
                             onChanged: (val) => _email = val,
@@ -633,18 +634,18 @@ class _AuthModalState extends State<AuthModal> {
                                 width: double.infinity,
                                 padding: const EdgeInsets.symmetric(vertical: 12),
                                 decoration: BoxDecoration(
-                                  color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
-                                  borderRadius: BorderRadius.circular(2),
+                                  color: AppPalette.of(vm.isDarkMode).accent,
+                                  borderRadius: BorderRadius.circular(AppRadius.sm),
                                 ),
                                 child: FDCenter(
                                   child: FDText(
-                                    vm.isAuthLoading ? 'ISSUING CODE...' : 'SEND RESET CODE',
+                                    vm.isAuthLoading ? 'Sending code…' : 'Send reset code',
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w900,
                                       fontFamily: 'Space Grotesk',
                                       letterSpacing: 0.08,
-                                      color: vm.isDarkMode ? FlartColors.black : FlartColors.white,
+                                      color: AppPalette.of(vm.isDarkMode).onAccent,
                                     ),
                                   ),
                                 ),
@@ -661,7 +662,7 @@ class _AuthModalState extends State<AuthModal> {
                               value: _resetCode,
                               placeholder: 'Enter 6-digit code',
                               ariaLabel: '6-Digit Reset Code',
-                              backgroundColor: vm.isDarkMode ? AppColors.darkInput : AppColors.lightInput,
+                              backgroundColor: AppPalette.of(vm.isDarkMode).surfaceAlt,
                               borderColor: AppColors.borderRegular,
                               borderRadius: 10,
                               onChanged: (val) => _resetCode = val,
@@ -675,10 +676,10 @@ class _AuthModalState extends State<AuthModal> {
                             AppTextField(
                               key: const ValueKey('auth-new-password-input'),
                               value: _newPassword,
-                              placeholder: 'New passphrase',
+                              placeholder: 'New password',
                               ariaLabel: 'New Password',
                               obscureText: true,
-                              backgroundColor: vm.isDarkMode ? AppColors.darkInput : AppColors.lightInput,
+                              backgroundColor: AppPalette.of(vm.isDarkMode).surfaceAlt,
                               borderColor: AppColors.borderRegular,
                               borderRadius: 10,
                               onChanged: (val) => _newPassword = val,
@@ -701,18 +702,18 @@ class _AuthModalState extends State<AuthModal> {
                                 width: double.infinity,
                                 padding: const EdgeInsets.symmetric(vertical: 12),
                                 decoration: BoxDecoration(
-                                  color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
-                                  borderRadius: BorderRadius.circular(2),
+                                  color: AppPalette.of(vm.isDarkMode).accent,
+                                  borderRadius: BorderRadius.circular(AppRadius.sm),
                                 ),
                                 child: FDCenter(
                                   child: FDText(
-                                    vm.isAuthLoading ? 'UPDATING...' : 'RESET PASSPHRASE',
+                                    vm.isAuthLoading ? 'Updating…' : 'Reset password',
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w900,
                                       fontFamily: 'Space Grotesk',
                                       letterSpacing: 0.08,
-                                      color: vm.isDarkMode ? FlartColors.black : FlartColors.white,
+                                      color: AppPalette.of(vm.isDarkMode).onAccent,
                                     ),
                                   ),
                                 ),

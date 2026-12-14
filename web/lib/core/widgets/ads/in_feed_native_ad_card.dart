@@ -1,4 +1,5 @@
 import 'package:flartdart/flartdart.dart';
+import '../../theme/app_theme.dart';
 import 'package:news_models/news_models.dart';
 import '../../../viewmodels/news_app_viewmodel.dart';
 import '../../constants/app_colors.dart';
@@ -28,10 +29,10 @@ class InFeedNativeAdCard extends StatelessWidget {
         id: 'ad-native-${ad.id}',
         margin: const EdgeInsets.only(bottom: 20),
         decoration: BoxDecoration(
-          color: vm.isDarkMode ? AppColors.darkCard : AppColors.lightCard,
-          borderRadius: BorderRadius.circular(4),
+          color: AppPalette.of(vm.isDarkMode).surface,
+          borderRadius: BorderRadius.circular(AppRadius.sm),
           border: Border.all(
-            color: vm.isDarkMode ? AppColors.borderRegular : const FlartColor('#D4CFBE'),
+            color: AppPalette.of(vm.isDarkMode).border,
             width: 1,
           ),
           boxShadow: const [
@@ -82,21 +83,21 @@ class InFeedNativeAdCard extends StatelessWidget {
                     child: FDContainer(
                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                       decoration: BoxDecoration(
-                        color: vm.isDarkMode ? const FlartColor('#0D0E11') : const FlartColor('#FFFFFF'),
-                        borderRadius: BorderRadius.circular(2),
+                        color: AppPalette.of(vm.isDarkMode).surface,
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
                         border: Border.all(
-                          color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                          color: AppPalette.of(vm.isDarkMode).inverse,
                           width: 1,
                         ),
                       ),
                       child: FDText(
-                        '[ SPONSORED DISPATCH ]',
+                        'Sponsored',
                         style: TextStyle(
                           fontSize: 9,
                           fontWeight: FontWeight.w900,
                           fontFamily: 'Space Grotesk',
                           letterSpacing: 0.08,
-                          color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                          color: AppPalette.of(vm.isDarkMode).inverse,
                         ),
                       ),
                     ),
@@ -140,7 +141,7 @@ class InFeedNativeAdCard extends StatelessWidget {
                           width: 18,
                           height: 18,
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(4),
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
                           ),
                           clipBehavior: Clip.antiAlias,
                           child: FDImage.network(
@@ -181,8 +182,8 @@ class InFeedNativeAdCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
-                      fontFamily: 'Playfair Display',
-                      color: vm.isDarkMode ? const FlartColor('#F4F3EE') : const FlartColor('#111111'),
+                      fontFamily: 'Space Grotesk',
+                      color: AppPalette.of(vm.isDarkMode).text,
                       height: 1.25,
                     ),
                     maxLines: 2,
@@ -229,8 +230,8 @@ class InFeedNativeAdCard extends StatelessWidget {
                       FDContainer(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                         decoration: BoxDecoration(
-                          color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
-                          borderRadius: BorderRadius.circular(2),
+                          color: AppPalette.of(vm.isDarkMode).accent,
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
                         ),
                         child: FDRow(
                           mainAxisSize: MainAxisSize.min,
@@ -242,11 +243,11 @@ class InFeedNativeAdCard extends StatelessWidget {
                                 fontWeight: FontWeight.w800,
                                 fontFamily: 'Space Grotesk',
                                 letterSpacing: 0.06,
-                                color: vm.isDarkMode ? FlartColors.black : FlartColors.white,
+                                color: AppPalette.of(vm.isDarkMode).onAccent,
                               ),
                             ),
                             const FDSizedBox(width: 4),
-                            FDText('↗', style: TextStyle(fontSize: 11, color: vm.isDarkMode ? FlartColors.black : FlartColors.white)),
+                            FDText('↗', style: TextStyle(fontSize: 11, color: AppPalette.of(vm.isDarkMode).onInverse)),
                           ],
                         ),
                       ),

@@ -1,4 +1,5 @@
 import 'package:flartdart/flartdart.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../../../core/widgets/filter_chip_pill.dart';
 import '../../../core/widgets/live_data_status.dart';
@@ -20,10 +21,10 @@ class WeatherSidebarWidget extends StatelessWidget {
 
     return FDContainer(
       decoration: BoxDecoration(
-        color: vm.isDarkMode ? const FlartColor('#15161C') : const FlartColor('#FFFFFF'),
-        borderRadius: BorderRadius.circular(3),
+        color: AppPalette.of(vm.isDarkMode).surface,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
         border: Border.all(
-          color: vm.isDarkMode ? const FlartColor('#2A2B35') : const FlartColor('#D4CFBE'),
+          color: AppPalette.of(vm.isDarkMode).border,
           width: 1,
         ),
       ),
@@ -39,13 +40,13 @@ class WeatherSidebarWidget extends StatelessWidget {
             cssStyle: const {'width': '100%', 'max-width': '100%'},
             children: [
               FDText(
-                'LOCAL WEATHER DISPATCH',
+                'Weather',
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w900,
                   fontFamily: 'Space Grotesk',
                   letterSpacing: 0.08,
-                  color: vm.isDarkMode ? const FlartColor('#C8C6BD') : const FlartColor('#333333'),
+                  color: AppPalette.of(vm.isDarkMode).textSecondary,
                 ),
               ),
               FDGestureDetector(
@@ -55,7 +56,7 @@ class WeatherSidebarWidget extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 10,
                     fontFamily: 'Space Grotesk',
-                    color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                    color: AppPalette.of(vm.isDarkMode).inverse,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -84,17 +85,17 @@ class WeatherSidebarWidget extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.w900,
-                      fontFamily: 'Playfair Display',
-                      color: vm.isDarkMode ? const FlartColor('#F4F3EE') : const FlartColor('#111111'),
+                      fontFamily: 'Space Grotesk',
+                      color: AppPalette.of(vm.isDarkMode).text,
                     ),
                   ),
                   FDText(
                     weather.condition,
                     style: TextStyle(
                       fontSize: 12,
-                      fontFamily: 'Newsreader',
+                      fontFamily: 'Inter',
                       fontStyle: FontStyle.italic,
-                      color: vm.isDarkMode ? const FlartColor('#A2A096') : const FlartColor('#555555'),
+                      color: AppPalette.of(vm.isDarkMode).textMuted,
                     ),
                   ),
                 ],
@@ -113,7 +114,7 @@ class WeatherSidebarWidget extends StatelessWidget {
           ],
           if (weather.forecast.isNotEmpty) ...[
             const FDSizedBox(height: 12),
-            FDDivider(color: vm.isDarkMode ? const FlartColor('#2A2B35') : const FlartColor('#E2DED2')),
+            FDDivider(color: AppPalette.of(vm.isDarkMode).border),
             const FDSizedBox(height: 10),
             FDRow(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -179,10 +180,10 @@ class MarketWatchSidebarWidget extends StatelessWidget {
     final attribution = vm.marketsAttributionFor('All');
     return FDContainer(
       decoration: BoxDecoration(
-        color: vm.isDarkMode ? const FlartColor('#15161C') : const FlartColor('#FFFFFF'),
-        borderRadius: BorderRadius.circular(3),
+        color: AppPalette.of(vm.isDarkMode).surface,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
         border: Border.all(
-          color: vm.isDarkMode ? const FlartColor('#2A2B35') : const FlartColor('#D4CFBE'),
+          color: AppPalette.of(vm.isDarkMode).border,
           width: 1,
         ),
       ),
@@ -198,29 +199,29 @@ class MarketWatchSidebarWidget extends StatelessWidget {
             cssStyle: const {'width': '100%', 'max-width': '100%'},
             children: [
               FDText(
-                'FINANCIAL BOURSE & TRADE',
+                'Markets',
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w900,
                   fontFamily: 'Space Grotesk',
                   letterSpacing: 0.08,
-                  color: vm.isDarkMode ? const FlartColor('#C8C6BD') : const FlartColor('#333333'),
+                  color: AppPalette.of(vm.isDarkMode).textSecondary,
                 ),
               ),
               FDContainer(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: vm.isDarkMode ? const FlartColor('#22242D') : const FlartColor('#E2DED2'),
-                  borderRadius: BorderRadius.circular(2),
+                  color: AppPalette.of(vm.isDarkMode).surfaceAlt,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
                 child: FDText(
-                  vm.isShowingSampleData ? 'SAMPLE' : 'DELAYED QUOTES',
+                  vm.isShowingSampleData ? 'SAMPLE' : 'Delayed quotes',
                   style: TextStyle(
                     fontSize: 9,
                     fontFamily: 'Space Grotesk',
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.06,
-                    color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                    color: AppPalette.of(vm.isDarkMode).inverse,
                   ),
                 ),
               ),
@@ -241,10 +242,10 @@ class MarketWatchSidebarWidget extends StatelessWidget {
                 margin: const EdgeInsets.only(bottom: 8),
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                 decoration: BoxDecoration(
-                  color: vm.isDarkMode ? const FlartColor('#1B1D24') : const FlartColor('#F7F5F0'),
-                  borderRadius: BorderRadius.circular(2),
+                  color: AppPalette.of(vm.isDarkMode).bg,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                   border: Border.all(
-                    color: vm.isDarkMode ? const FlartColor('#2A2B35') : const FlartColor('#E6E2D8'),
+                    color: AppPalette.of(vm.isDarkMode).border,
                     width: 1,
                   ),
                 ),
@@ -261,15 +262,15 @@ class MarketWatchSidebarWidget extends StatelessWidget {
                             fontSize: 12,
                             fontWeight: FontWeight.w900,
                             fontFamily: 'Space Grotesk',
-                            color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                            color: AppPalette.of(vm.isDarkMode).inverse,
                           ),
                         ),
                         FDText(
                           m.name,
                           style: TextStyle(
                             fontSize: 10,
-                            fontFamily: 'Newsreader',
-                            color: vm.isDarkMode ? const FlartColor('#8E8C85') : const FlartColor('#666666'),
+                            fontFamily: 'Inter',
+                            color: AppPalette.of(vm.isDarkMode).textMuted,
                           ),
                         ),
                       ],
@@ -282,15 +283,15 @@ class MarketWatchSidebarWidget extends StatelessWidget {
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
                             fontFamily: 'Space Grotesk',
-                            color: vm.isDarkMode ? const FlartColor('#F4F3EE') : const FlartColor('#111111'),
+                            color: AppPalette.of(vm.isDarkMode).text,
                           ),
                         ),
                         const FDSizedBox(width: 8),
                         FDContainer(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: vm.isDarkMode ? const FlartColor('#262832') : const FlartColor('#E0DCD0'),
-                            borderRadius: BorderRadius.circular(2),
+                            color: AppPalette.of(vm.isDarkMode).border,
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
                           ),
                           child: FDText(
                             '${m.isPositive ? '▲ +' : '▼ -'}${m.changePercent.abs()}%',
@@ -298,7 +299,7 @@ class MarketWatchSidebarWidget extends StatelessWidget {
                               fontSize: 10,
                               fontWeight: FontWeight.w900,
                               fontFamily: 'Space Grotesk',
-                              color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                              color: AppPalette.of(vm.isDarkMode).inverse,
                             ),
                           ),
                         ),
@@ -331,10 +332,10 @@ class TrendingTopicsSidebarWidget extends StatelessWidget {
     if (vm.trendingTags.isEmpty) return const FDSizedBox(height: 0);
     return FDContainer(
       decoration: BoxDecoration(
-        color: vm.isDarkMode ? const FlartColor('#15161C') : const FlartColor('#FFFFFF'),
-        borderRadius: BorderRadius.circular(3),
+        color: AppPalette.of(vm.isDarkMode).surface,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
         border: Border.all(
-          color: vm.isDarkMode ? const FlartColor('#2A2B35') : const FlartColor('#D4CFBE'),
+          color: AppPalette.of(vm.isDarkMode).border,
           width: 1,
         ),
       ),
@@ -343,13 +344,13 @@ class TrendingTopicsSidebarWidget extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           FDText(
-            'DISPATCH TOPICS & INDEX',
+            'Topics',
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w900,
               fontFamily: 'Space Grotesk',
               letterSpacing: 0.08,
-              color: vm.isDarkMode ? const FlartColor('#C8C6BD') : const FlartColor('#333333'),
+              color: AppPalette.of(vm.isDarkMode).textSecondary,
             ),
           ),
           const FDSizedBox(height: 12),
@@ -389,10 +390,10 @@ class TopReadLeaderboardWidget extends StatelessWidget {
 
     return FDContainer(
       decoration: BoxDecoration(
-        color: vm.isDarkMode ? const FlartColor('#15161C') : const FlartColor('#FFFFFF'),
-        borderRadius: BorderRadius.circular(3),
+        color: AppPalette.of(vm.isDarkMode).surface,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
         border: Border.all(
-          color: vm.isDarkMode ? const FlartColor('#2A2B35') : const FlartColor('#D4CFBE'),
+          color: AppPalette.of(vm.isDarkMode).border,
           width: 1,
         ),
       ),
@@ -401,13 +402,13 @@ class TopReadLeaderboardWidget extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           FDText(
-            'MOST CIRCULATED DISPATCHES',
+            'Most read',
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w900,
               fontFamily: 'Space Grotesk',
               letterSpacing: 0.08,
-              color: vm.isDarkMode ? const FlartColor('#C8C6BD') : const FlartColor('#333333'),
+              color: AppPalette.of(vm.isDarkMode).textSecondary,
             ),
           ),
           const FDSizedBox(height: 12),
@@ -436,10 +437,10 @@ class MorningBriefingPromoWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     return FDContainer(
       decoration: BoxDecoration(
-        color: vm.isDarkMode ? const FlartColor('#1A1B22') : const FlartColor('#111111'),
-        borderRadius: BorderRadius.circular(3),
+        color: AppPalette.of(vm.isDarkMode).surfaceAlt,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
         border: Border.all(
-          color: vm.isDarkMode ? const FlartColor('#3A3C4A') : const FlartColor('#000000'),
+          color: AppPalette.of(vm.isDarkMode).borderStrong,
           width: 1,
         ),
       ),
@@ -455,7 +456,7 @@ class MorningBriefingPromoWidget extends StatelessWidget {
               ),
               FDSizedBox(width: 8),
               FDText(
-                'MORNING AUDIO DISPATCH',
+                'Morning briefing',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w900,
@@ -471,7 +472,7 @@ class MorningBriefingPromoWidget extends StatelessWidget {
             'Five-minute spoken intelligence digest of today’s principal geopolitical and economic developments.',
             style: TextStyle(
               fontSize: 12,
-              fontFamily: 'Newsreader',
+              fontFamily: 'Inter',
               height: 1.45,
               color: FlartColor('#D4CFBE'),
             ),
@@ -483,7 +484,7 @@ class MorningBriefingPromoWidget extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
                 color: FlartColors.white,
-                borderRadius: BorderRadius.circular(2),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
               child: FDRow(
                 mainAxisSize: MainAxisSize.min,
@@ -495,7 +496,7 @@ class MorningBriefingPromoWidget extends StatelessWidget {
                   ),
                   const FDSizedBox(width: 6),
                   FDText(
-                    vm.isBriefingPlaying ? 'PAUSE DISPATCH' : 'LISTEN TO DISPATCH (5M)',
+                    vm.isBriefingPlaying ? 'Pause briefing' : 'Listen · 5 min',
                     style: const TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w900,
@@ -548,7 +549,7 @@ class _NewsletterWidgetState extends State<NewsletterWidget> {
     return FDContainer(
       decoration: BoxDecoration(
         color: const FlartColor('#111111'),
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
         border: Border.all(color: const FlartColor('#333333'), width: 1),
       ),
       padding: const EdgeInsets.all(18),
@@ -556,7 +557,7 @@ class _NewsletterWidgetState extends State<NewsletterWidget> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const FDText(
-            'THE DAILY GAZETTE COLOPHON',
+            'About ReadMore',
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w900,
@@ -567,10 +568,10 @@ class _NewsletterWidgetState extends State<NewsletterWidget> {
           ),
           const FDSizedBox(height: 6),
           const FDText(
-            'Receive verified dispatches delivered to your telegraph box every morning at dawn.',
+            'A morning email with the stories that matter.',
             style: TextStyle(
               fontSize: 12,
-              fontFamily: 'Newsreader',
+              fontFamily: 'Inter',
               height: 1.45,
               color: FlartColor('#C8C6BD'),
             ),
@@ -597,7 +598,7 @@ class _NewsletterWidgetState extends State<NewsletterWidget> {
                 onPressed: _submit,
                 style: FDElevatedButton.styleFrom(
                   backgroundColor: FlartColors.white,
-                  shape: BorderRadius.circular(2),
+                  shape: BorderRadius.circular(AppRadius.sm),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 ),
                 child: const FDText(

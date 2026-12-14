@@ -1,10 +1,12 @@
 import 'package:flartdart/flartdart.dart';
 import '../../viewmodels/news_app_viewmodel.dart';
-import '../constants/app_colors.dart';
+import '../theme/app_theme.dart';
+import '../theme/motion_widgets.dart';
 import 'app_text_field.dart';
 import 'centered_shell.dart';
 
-/// Main brand header with logo, responsive search bar, and interactive controls.
+/// Sticky, frosted header: logo, search, notifications, topics, theme switch,
+/// Pro and account controls.
 class AppHeader extends StatelessWidget {
   final NewsAppViewModel vm;
   final bool isMobile;
@@ -17,185 +19,140 @@ class AppHeader extends StatelessWidget {
     super.key,
   });
 
+  AppPalette get p => AppPalette.of(vm.isDarkMode);
+
   @override
   Widget build(BuildContext context) {
     return FDContainer(
+      id: 'rm-header',
       width: double.infinity,
       decoration: BoxDecoration(
-        color: vm.isDarkMode ? AppColors.darkSurface : AppColors.lightSurface,
-        border: const Border(
-            bottom: BorderSide(color: AppColors.borderSubtle, width: 1)),
+        color: vm.isDarkMode ? const FlartColor('rgba(8, 8, 8, 0.82)') : const FlartColor('rgba(255, 255, 255, 0.85)'),
+        border: Border(bottom: BorderSide(color: p.border, width: 1)),
       ),
       child: CenteredShell(
-        padding: EdgeInsets.symmetric(
-          horizontal: isMobile ? 12 : 28,
-          vertical: isMobile ? 10 : 12,
-        ),
+        padding: EdgeInsets.symmetric(horizontal: isMobile ? 14 : 28, vertical: isMobile ? 10 : 14),
         child: isMobile
             ? FDColumn(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 10,
                 cssStyle: const {'width': '100%', 'min-width': '0', 'max-width': '100%'},
                 children: [
-                  FDWrap(
-                    alignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 8,
-                    runSpacing: 8,
-                    cssStyle: const {'width': '100%', 'max-width': '100%'},
-                    children: [
-                      _buildBrand(),
-                      _buildQuickControls(),
-                    ],
+                  FDRow(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [_brand(), _controls()],
                   ),
-                  FDContainer(
-                    id: 'header-search-container',
-                    width: double.infinity,
-                    cssStyle: const {
-                      'width': '100%',
-                      'max-width': '100%',
-                      'min-width': '0',
-                      'box-sizing': 'border-box',
-                    },
-                    child: AppTextField(
-                      key: const ValueKey('header-search-input'),
-                      value: vm.searchQuery,
-                      placeholder: 'Search dispatches, topics, intelligence...',
-                      ariaLabel: 'Search historical dispatches, topics, intelligence',
-                      backgroundColor: vm.isDarkMode ? AppColors.darkInput : AppColors.lightInput,
-                      borderColor: vm.isDarkMode ? AppColors.borderRegular : const FlartColor('#C8C4B7'),
-                      borderRadius: 4,
-                      prefixIcon: FDIcon(
-                        icon: FDIcons.search,
-                        size: 16,
-                        color: vm.isDarkMode ? FlartColors.grey : const FlartColor('#555555'),
-                      ),
-                      onChanged: (val) => vm.setSearchQuery(val),
-                      onSubmitted: (val) => vm.setSearchQuery(val),
-                    ),
-                  ),
+                  _search(),
                 ],
               )
             : FDRow(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  _buildBrand(),
+                  _brand(),
                   Expanded(
                     child: FDContainer(
-                      id: 'header-search-container',
-                      margin: EdgeInsets.symmetric(horizontal: isTablet ? 12 : 30),
-                      child: AppTextField(
-                        key: const ValueKey('header-search-input'),
-                        value: vm.searchQuery,
-                        placeholder: isTablet
-                            ? 'Search archive...'
-                            : 'Search historical dispatches, topics, intelligence...',
-                        ariaLabel: 'Search historical dispatches, topics, intelligence',
-                        backgroundColor: vm.isDarkMode
-                            ? AppColors.darkInput
-                            : AppColors.lightInput,
-                        borderColor: vm.isDarkMode
-                            ? AppColors.borderRegular
-                            : const FlartColor('#C8C4B7'),
-                        borderRadius: 4,
-                        prefixIcon: FDIcon(
-                            icon: FDIcons.search,
-                            size: 16,
-                            color: vm.isDarkMode ? FlartColors.grey : const FlartColor('#555555')),
-                        onChanged: (val) => vm.setSearchQuery(val),
-                        onSubmitted: (val) => vm.setSearchQuery(val),
-                      ),
+                      margin: EdgeInsets.symmetric(horizontal: isTablet ? 16 : 40),
+                      cssStyle: const {'max-width': '560px', 'margin-left': 'auto', 'margin-right': 'auto'},
+                      child: _search(),
                     ),
                   ),
-                  const FDSizedBox(width: 16),
-                  _buildQuickControls(),
+                  _controls(),
                 ],
               ),
       ),
     );
   }
 
-  Widget _buildBrand() {
+  Widget _search() {
+    return FDContainer(
+      id: 'header-search-container',
+      width: double.infinity,
+      cssStyle: const {'width': '100%', 'max-width': '100%', 'min-width': '0'},
+      child: AppTextField(
+        key: const ValueKey('header-search-input'),
+        value: vm.searchQuery,
+        placeholder: isTablet ? 'Search news…' : 'Search stories, topics and sources…',
+        ariaLabel: 'Search stories, topics and sources',
+        backgroundColor: p.surfaceAlt,
+        borderColor: p.surfaceAlt,
+        borderRadius: AppRadius.pill,
+        style: TextStyle(fontSize: 14, fontFamily: AppFonts.body, color: p.text),
+        prefixIcon: FDIcon(icon: FDIcons.search, size: 18, color: p.textMuted),
+        onChanged: (val) => vm.setSearchQuery(val),
+        onSubmitted: (val) => vm.setSearchQuery(val),
+      ),
+    );
+  }
+
+  Widget _brand() {
     return FDGestureDetector(
       onTap: () => vm.setActiveScreen('headlines'),
       child: FDContainer(
-        cssStyle: const {'flex-shrink': '0', 'max-width': '100%'},
+        cssStyle: const {'flex-shrink': '0', 'cursor': 'pointer'},
         child: FDRow(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // Brand Engraved Crest & Stately Serif Masthead
-            FDContainer(
-              width: isMobile ? 32 : 42,
-              height: isMobile ? 32 : 42,
-              decoration: BoxDecoration(
-                color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: vm.isDarkMode ? const FlartColor('#C8C6BD') : const FlartColor('#333333'),
-                  width: 2,
+            Reveal(
+              scale: 0.6,
+              offsetY: 0,
+              child: FDContainer(
+                width: isMobile ? 34 : 40,
+                height: isMobile ? 34 : 40,
+                decoration: BoxDecoration(
+                  gradient: p.fireGradient,
+                  borderRadius: BorderRadius.circular(11),
+                  boxShadow: p.accentGlow,
                 ),
-                boxShadow: const [
-                  BoxShadow(
-                    color: FlartColor('rgba(0, 0, 0, 0.2)'),
-                    blurRadius: 8,
-                    offset: Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: FDCenter(
-                child: FDText(
-                  'R',
-                  style: TextStyle(
-                    fontSize: isMobile ? 17 : 22,
-                    fontWeight: FontWeight.w900,
-                    fontFamily: 'Cinzel',
-                    color: vm.isDarkMode ? FlartColors.black : FlartColors.white,
+                child: FDCenter(
+                  child: FDText(
+                    'R',
+                    style: TextStyle(
+                      fontSize: isMobile ? 18 : 21,
+                      fontWeight: FontWeight.w800,
+                      fontFamily: AppFonts.display,
+                      color: FlartColors.white,
+                    ),
                   ),
                 ),
               ),
             ),
-            FDSizedBox(width: isMobile ? 8 : 12),
+            FDSizedBox(width: isMobile ? 9 : 11),
             FDColumn(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 FDRow(
                   mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     FDText(
                       'ReadMore',
                       style: TextStyle(
-                        fontSize: isMobile ? 18 : 24,
-                        fontWeight: FontWeight.w900,
-                        fontFamily: 'Cinzel',
-                        letterSpacing: 0.04,
-                        color: vm.isDarkMode
-                            ? const FlartColor('#F4F3EE')
-                            : const FlartColor('#111111'),
+                        fontSize: isMobile ? 19 : 23,
+                        fontWeight: FontWeight.w700,
+                        fontFamily: AppFonts.display,
+                        letterSpacing: -0.03,
+                        color: p.text,
                       ),
                     ),
-                    const FDSizedBox(width: 5),
                     FDText(
-                      '✦',
+                      '.',
                       style: TextStyle(
-                        fontSize: 10,
-                        color: vm.isDarkMode ? const FlartColor('#8E8C85') : const FlartColor('#6E6C66'),
+                        fontSize: isMobile ? 22 : 26,
+                        fontWeight: FontWeight.w800,
+                        fontFamily: AppFonts.display,
+                        color: p.accent,
                       ),
                     ),
                   ],
                 ),
-                FDText(
-                  isMobile ? 'THE CHRONICLE' : 'THE CHRONICLE OF GLOBAL DISPATCHES',
-                  style: TextStyle(
-                    fontSize: isMobile ? 8 : 9,
-                    fontWeight: FontWeight.w700,
-                    fontFamily: 'Space Grotesk',
-                    color: AppColors.textMuted,
-                    letterSpacing: isMobile ? 0.08 : 0.14,
+                if (!isMobile)
+                  FDText(
+                    'News that keeps up',
+                    style: TextStyle(fontSize: 11, fontFamily: AppFonts.body, color: p.textMuted),
                   ),
-                ),
               ],
             ),
           ],
@@ -204,255 +161,197 @@ class AppHeader extends StatelessWidget {
     );
   }
 
-  Widget _buildQuickControls() {
-    return FDContainer(
-      cssStyle: const {'min-width': '0', 'max-width': '100%'},
-      child: FDWrap(
-        spacing: isMobile ? 6 : 8,
-        runSpacing: 6,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          // Notification Bell with Unread Badge
-          FDGestureDetector(
-            onTap: () => vm.toggleNotificationsModal(),
-            child: FDContainer(
-              decoration: BoxDecoration(
-                color: vm.isDarkMode ? AppColors.darkSurface : AppColors.lightSurface,
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(
-                  color: vm.isDarkMode ? AppColors.borderRegular : const FlartColor('#C8C4B7'),
-                  width: 1,
-                ),
-              ),
-              padding: EdgeInsets.all(isMobile ? 6 : 7),
-              child: FDStack(
-                children: [
-                  FDIcon(
-                    icon: FDIcons.notifications,
-                    size: 16,
-                    color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
-                  ),
-                  if (vm.hasUnreadNotifications)
-                    FDPositioned(
-                      top: -2,
-                      right: -2,
-                      child: FDContainer(
-                        width: 6,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-
-          // Interests Tuning Button
-          FDGestureDetector(
+  Widget _controls() {
+    final compact = isMobile || isTablet;
+    return FDRow(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      spacing: isMobile ? 6 : 10,
+      children: [
+        _IconCircle(
+          icon: FDIcons.notifications,
+          palette: p,
+          label: 'Notifications',
+          badge: vm.hasUnreadNotifications,
+          onTap: () => vm.toggleNotificationsModal(),
+        ),
+        if (!isMobile)
+          _IconCircle(
+            icon: 'tune',
+            palette: p,
+            label: 'Choose topics',
             onTap: () => vm.openInterestsModal(),
-            child: FDContainer(
-              decoration: BoxDecoration(
-                color: vm.isDarkMode ? AppColors.darkSurface : AppColors.lightSurface,
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(
-                  color: vm.isDarkMode ? AppColors.borderRegular : const FlartColor('#C8C4B7'),
-                  width: 1,
+          ),
+        ThemeSwitch(isDark: vm.isDarkMode, onToggle: vm.toggleDarkMode),
+        if (vm.isAuthenticated && !isMobile)
+          FDContainer(
+            id: 'reading-streak-badge',
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: p.accentSoft,
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+            ),
+            child: FDRow(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 4,
+              children: [
+                FDIcon(icon: 'local_fire_department', size: 15, color: p.accent),
+                FDText(
+                  compact ? '${vm.currentUser.readingStreakDays}d' : '${vm.currentUser.readingStreakDays}-day streak',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, fontFamily: AppFonts.body, color: p.accent),
                 ),
-              ),
-              padding: EdgeInsets.symmetric(
-                horizontal: (isTablet || isMobile) ? 8 : 10,
-                vertical: isMobile ? 5 : 6,
-              ),
-              child: FDRow(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const FDText('✦', style: TextStyle(fontSize: 10)),
-                  if (!isTablet && !isMobile) ...[
-                    const FDSizedBox(width: 5),
-                    FDText(
-                      'Topics',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        fontFamily: 'Space Grotesk',
-                        color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+              ],
             ),
           ),
-
-          // Theme Switcher (Day / Night Press)
-          FDGestureDetector(
-            onTap: () => vm.toggleDarkMode(),
-            child: FDContainer(
-              decoration: BoxDecoration(
-                color: vm.isDarkMode ? AppColors.darkSurface : AppColors.lightSurface,
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(
-                  color: vm.isDarkMode ? AppColors.borderRegular : const FlartColor('#C8C4B7'),
-                  width: 1,
-                ),
-              ),
-              padding: EdgeInsets.symmetric(horizontal: isMobile ? 7 : 8, vertical: isMobile ? 5 : 6),
-              child: FDText(
-                isMobile
-                    ? (vm.isDarkMode ? '☼' : '☾')
-                    : (vm.isDarkMode ? '☼ LIGHT' : '☾ NOIR'),
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                  fontFamily: 'Space Grotesk',
-                  letterSpacing: 0.08,
-                  color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
-                ),
-              ),
-            ),
+        if (!vm.currentUser.isPro && !isMobile)
+          FireButton(
+            label: 'Go Pro',
+            icon: 'bolt',
+            palette: p,
+            variant: FireButtonVariant.soft,
+            dense: true,
+            onPressed: vm.openSubscriptionModal,
           ),
-
-          // Reading Streak (Letterpress Stamp — authenticated users only)
-          if (vm.isAuthenticated)
-            FDContainer(
-              id: 'reading-streak-badge',
-              padding: EdgeInsets.symmetric(horizontal: isMobile ? 7 : 9, vertical: isMobile ? 4 : 5),
+        if (vm.isAuthenticated)
+          FDInkWell(
+            onTap: () => vm.setActiveScreen('profile'),
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            hoverColor: p.surfaceAlt,
+            child: FDContainer(
+              padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
-                color: vm.isDarkMode ? const FlartColor('#1E1F25') : const FlartColor('#EFECE4'),
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(
-                  color: vm.isDarkMode ? const FlartColor('#444652') : const FlartColor('#B5B1A2'),
-                  width: 1,
-                ),
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+                border: Border.all(color: vm.currentUser.isPro ? p.accent : p.border, width: 2),
               ),
-              cssStyle: const {
-                'transition': 'transform 0.2s ease',
-                'cursor': 'default',
-              },
-              child: FDRow(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const FDText('✦ ', style: TextStyle(fontSize: 10)),
-                  FDText(
-                    isMobile ? '${vm.currentUser.readingStreakDays}d' : '${vm.currentUser.readingStreakDays}d STREAK',
+              child: FDContainer(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(color: p.inverse, shape: BoxShape.circle),
+                child: FDCenter(
+                  child: FDText(
+                    vm.currentUser.displayName.isNotEmpty ? vm.currentUser.displayName[0].toUpperCase() : 'U',
                     style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      fontFamily: 'Space Grotesk',
-                      letterSpacing: 0.06,
-                      color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      fontFamily: AppFonts.display,
+                      color: p.onInverse,
                     ),
                   ),
-                ],
+                ),
               ),
             ),
+          )
+        else
+          FireButton(
+            label: 'Sign in',
+            palette: p,
+            dense: true,
+            onPressed: () => vm.openAuthModal(),
+          ),
+      ],
+    );
+  }
+}
 
-          // Pro Upgrade CTA (if not pro)
-          if (!vm.currentUser.isPro)
-            FDGestureDetector(
-              onTap: () => vm.openSubscriptionModal(),
-              child: FDContainer(
-                padding: EdgeInsets.symmetric(horizontal: isMobile ? 8 : 10, vertical: isMobile ? 4 : 5),
-                decoration: BoxDecoration(
-                  color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: FDRow(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    FDText(
-                      'PRO ✦',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                        fontFamily: 'Cinzel',
-                        letterSpacing: 0.08,
-                        color: vm.isDarkMode ? FlartColors.black : FlartColors.white,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+/// Round icon button with hover wash and optional red badge.
+class _IconCircle extends StatelessWidget {
+  const _IconCircle({
+    required this.icon,
+    required this.palette,
+    required this.label,
+    required this.onTap,
+    this.badge = false,
+  });
 
-          // User Avatar Pill (Opens Profile & Personalization)
-          if (vm.isAuthenticated)
-            FDGestureDetector(
-              onTap: () => vm.setActiveScreen('profile'),
-              child: FDContainer(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: vm.isDarkMode ? AppColors.darkCard : AppColors.lightCard,
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(
-                    color: vm.isDarkMode ? AppColors.borderRegular : const FlartColor('#C8C4B7'),
-                    width: 1,
-                  ),
+  final String icon;
+  final AppPalette palette;
+  final String label;
+  final VoidCallback onTap;
+  final bool badge;
+
+  @override
+  Widget build(BuildContext context) {
+    return FDTooltip(
+      message: label,
+      child: FDInkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        hoverColor: palette.accentSoft,
+        child: FDContainer(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            border: Border.all(color: palette.border, width: 1),
+          ),
+          child: FDStack(
+            children: [
+              FDCenter(child: FDIcon(icon: icon, size: 19, color: palette.text)),
+              if (badge)
+                FDPositioned(
+                  top: 7,
+                  right: 8,
+                  child: LiveDot(palette: palette, size: 8),
                 ),
-                child: FDRow(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    FDContainer(
-                      width: 20,
-                      height: 20,
-                      decoration: BoxDecoration(
-                        color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
-                        shape: BoxShape.circle,
-                      ),
-                      child: FDCenter(
-                        child: FDText(
-                          vm.currentUser.displayName.isNotEmpty
-                              ? vm.currentUser.displayName[0].toUpperCase()
-                              : 'U',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w900,
-                            fontFamily: 'Cinzel',
-                            color: vm.isDarkMode ? FlartColors.black : FlartColors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (!isTablet && !isMobile) ...[
-                      const FDSizedBox(width: 6),
-                      FDText(
-                        vm.currentUser.displayName.split(' ').first,
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-                      ),
-                      if (vm.currentUser.isPro) ...[
-                        const FDSizedBox(width: 4),
-                        const FDText('✦', style: TextStyle(fontSize: 9)),
-                      ],
-                    ],
-                  ],
-                ),
-              ),
-            )
-          else
-            FDGestureDetector(
-              onTap: () => vm.openAuthModal(),
-              child: FDContainer(
-                padding: EdgeInsets.symmetric(horizontal: isMobile ? 9 : 12, vertical: isMobile ? 5 : 6),
-                decoration: BoxDecoration(
-                  color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: FDText(
-                  'SIGN IN',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    fontFamily: 'Space Grotesk',
-                    letterSpacing: 0.08,
-                    color: vm.isDarkMode ? FlartColors.black : FlartColors.white,
-                  ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Animated light/dark switch: the knob slides across with
+/// [FDAnimatedContainer] and the icon swaps with [AnimatedRotation].
+class ThemeSwitch extends StatelessWidget {
+  const ThemeSwitch({required this.isDark, required this.onToggle, super.key});
+
+  final bool isDark;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(isDark);
+    return FDTooltip(
+      message: isDark ? 'Switch to light mode' : 'Switch to dark mode',
+      child: FDGestureDetector(
+        onTap: onToggle,
+        child: FDAnimatedContainer(
+          duration: AppMotion.medium,
+          curve: Curves.fastOutSlowIn,
+          width: 62,
+          height: 32,
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            color: isDark ? p.surfaceAlt : p.inverse,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            border: Border.all(color: p.borderStrong, width: 1),
+          ),
+          child: FDAnimatedContainer(
+            duration: AppMotion.medium,
+            curve: Curves.bounceOut,
+            width: 24,
+            height: 24,
+            margin: EdgeInsets.only(left: isDark ? 30 : 0),
+            decoration: BoxDecoration(
+              color: isDark ? p.accent : FlartColors.white,
+              shape: BoxShape.circle,
+              boxShadow: const [BoxShadow(color: FlartColor('rgba(0,0,0,0.3)'), blurRadius: 6, offset: Offset(0, 2))],
+            ),
+            child: FDCenter(
+              child: AnimatedRotation(
+                turns: isDark ? 0.5 : 0,
+                duration: AppMotion.slow,
+                curve: Curves.fastOutSlowIn,
+                child: FDIcon(
+                  icon: isDark ? 'dark_mode' : 'light_mode',
+                  size: 15,
+                  color: isDark ? FlartColors.white : const FlartColor('#E8231A'),
                 ),
               ),
             ),
-        ],
+          ),
+        ),
       ),
     );
   }

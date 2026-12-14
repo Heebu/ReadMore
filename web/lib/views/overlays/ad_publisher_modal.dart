@@ -1,4 +1,5 @@
 import 'package:flartdart/flartdart.dart';
+import '../../core/theme/app_theme.dart';
 import 'package:news_models/news_models.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/utils/web_dom_helper.dart';
@@ -96,7 +97,7 @@ class _AdPublisherModalState extends State<AdPublisherModal> {
           children: [
             FDContainer(
               decoration: BoxDecoration(
-                color: vm.isDarkMode ? AppColors.darkCard : AppColors.lightCard,
+                color: AppPalette.of(vm.isDarkMode).surface,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(color: AppColors.primaryBlue, width: 1.5),
                 boxShadow: const [
@@ -160,7 +161,7 @@ class _AdPublisherModalState extends State<AdPublisherModal> {
                                     style: TextStyle(
                                       fontSize: widget.isMobile ? 16 : 18,
                                       fontWeight: FontWeight.w800,
-                                      color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                                      color: AppPalette.of(vm.isDarkMode).inverse,
                                     ),
                                   ),
                                 ],
@@ -256,7 +257,7 @@ class _AdPublisherModalState extends State<AdPublisherModal> {
                       key: const ValueKey('ad-title-input'),
                       value: _title,
                       placeholder: 'e.g. Next-Gen AI Infrastructure for Teams',
-                      backgroundColor: vm.isDarkMode ? AppColors.darkInput : AppColors.lightInput,
+                      backgroundColor: AppPalette.of(vm.isDarkMode).surfaceAlt,
                       borderColor: AppColors.borderRegular,
                       borderRadius: 10,
                       onChanged: (val) => _title = val,
@@ -273,7 +274,7 @@ class _AdPublisherModalState extends State<AdPublisherModal> {
                       key: const ValueKey('ad-desc-input'),
                       value: _description,
                       placeholder: 'Highlight your product or service benefits...',
-                      backgroundColor: vm.isDarkMode ? AppColors.darkInput : AppColors.lightInput,
+                      backgroundColor: AppPalette.of(vm.isDarkMode).surfaceAlt,
                       borderColor: AppColors.borderRegular,
                       borderRadius: 10,
                       onChanged: (val) => _description = val,
@@ -298,7 +299,7 @@ class _AdPublisherModalState extends State<AdPublisherModal> {
                                 key: const ValueKey('ad-sponsor-input'),
                                 value: _sponsorName,
                                 placeholder: 'e.g. Datadog / Acme Corp',
-                                backgroundColor: vm.isDarkMode ? AppColors.darkInput : AppColors.lightInput,
+                                backgroundColor: AppPalette.of(vm.isDarkMode).surfaceAlt,
                                 borderColor: AppColors.borderRegular,
                                 borderRadius: 10,
                                 onChanged: (val) => _sponsorName = val,
@@ -317,7 +318,7 @@ class _AdPublisherModalState extends State<AdPublisherModal> {
                                 key: const ValueKey('ad-cta-input'),
                                 value: _callToAction,
                                 placeholder: 'e.g. Learn More',
-                                backgroundColor: vm.isDarkMode ? AppColors.darkInput : AppColors.lightInput,
+                                backgroundColor: AppPalette.of(vm.isDarkMode).surfaceAlt,
                                 borderColor: AppColors.borderRegular,
                                 borderRadius: 10,
                                 onChanged: (val) => _callToAction = val,
@@ -343,7 +344,7 @@ class _AdPublisherModalState extends State<AdPublisherModal> {
                                   key: const ValueKey('ad-sponsor-input'),
                                   value: _sponsorName,
                                   placeholder: 'e.g. Datadog / Acme Corp',
-                                  backgroundColor: vm.isDarkMode ? AppColors.darkInput : AppColors.lightInput,
+                                  backgroundColor: AppPalette.of(vm.isDarkMode).surfaceAlt,
                                   borderColor: AppColors.borderRegular,
                                   borderRadius: 10,
                                   onChanged: (val) => _sponsorName = val,
@@ -366,7 +367,7 @@ class _AdPublisherModalState extends State<AdPublisherModal> {
                                   key: const ValueKey('ad-cta-input'),
                                   value: _callToAction,
                                   placeholder: 'e.g. Learn More',
-                                  backgroundColor: vm.isDarkMode ? AppColors.darkInput : AppColors.lightInput,
+                                  backgroundColor: AppPalette.of(vm.isDarkMode).surfaceAlt,
                                   borderColor: AppColors.borderRegular,
                                   borderRadius: 10,
                                   onChanged: (val) => _callToAction = val,
@@ -397,7 +398,7 @@ class _AdPublisherModalState extends State<AdPublisherModal> {
                                 value: _targetUrl,
                                 placeholder: 'https://...',
                                 keyboardType: TextInputType.url,
-                                backgroundColor: vm.isDarkMode ? AppColors.darkInput : AppColors.lightInput,
+                                backgroundColor: AppPalette.of(vm.isDarkMode).surfaceAlt,
                                 borderColor: AppColors.borderRegular,
                                 borderRadius: 10,
                                 onChanged: (val) => _targetUrl = val,
@@ -416,7 +417,7 @@ class _AdPublisherModalState extends State<AdPublisherModal> {
                                 key: const ValueKey('ad-category-input'),
                                 value: _targetCategory,
                                 placeholder: 'all / tech / business',
-                                backgroundColor: vm.isDarkMode ? AppColors.darkInput : AppColors.lightInput,
+                                backgroundColor: AppPalette.of(vm.isDarkMode).surfaceAlt,
                                 borderColor: AppColors.borderRegular,
                                 borderRadius: 10,
                                 onChanged: (val) => _targetCategory = val,
@@ -443,7 +444,7 @@ class _AdPublisherModalState extends State<AdPublisherModal> {
                                   value: _targetUrl,
                                   placeholder: 'https://...',
                                   keyboardType: TextInputType.url,
-                                  backgroundColor: vm.isDarkMode ? AppColors.darkInput : AppColors.lightInput,
+                                  backgroundColor: AppPalette.of(vm.isDarkMode).surfaceAlt,
                                   borderColor: AppColors.borderRegular,
                                   borderRadius: 10,
                                   onChanged: (val) => _targetUrl = val,
@@ -466,7 +467,7 @@ class _AdPublisherModalState extends State<AdPublisherModal> {
                                   key: const ValueKey('ad-category-input'),
                                   value: _targetCategory,
                                   placeholder: 'all / tech / business',
-                                  backgroundColor: vm.isDarkMode ? AppColors.darkInput : AppColors.lightInput,
+                                  backgroundColor: AppPalette.of(vm.isDarkMode).surfaceAlt,
                                   borderColor: AppColors.borderRegular,
                                   borderRadius: 10,
                                   onChanged: (val) => _targetCategory = val,
@@ -482,7 +483,7 @@ class _AdPublisherModalState extends State<AdPublisherModal> {
                     FDContainer(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: vm.isDarkMode ? AppColors.darkSurface : AppColors.lightSurface,
+                        color: AppPalette.of(vm.isDarkMode).surface,
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: AppColors.borderRegular),
                       ),
@@ -567,8 +568,8 @@ class _AdPublisherModalState extends State<AdPublisherModal> {
                         width: double.infinity,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         decoration: BoxDecoration(
-                          color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
-                          borderRadius: BorderRadius.circular(2),
+                          color: AppPalette.of(vm.isDarkMode).accent,
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
                         ),
                         cssStyle: const {
                           'cursor': 'pointer',
@@ -577,14 +578,14 @@ class _AdPublisherModalState extends State<AdPublisherModal> {
                         child: FDCenter(
                           child: FDText(
                             !vm.isAuthenticated
-                                ? 'SIGN IN TO SUBMIT A CAMPAIGN'
-                                : (vm.isPublishingAd ? 'SUBMITTING…' : 'COMMENCE DISPATCH CAMPAIGN'),
+                                ? 'Sign in to submit a campaign'
+                                : (vm.isPublishingAd ? 'Submitting…' : 'Launch campaign'),
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w900,
                               fontFamily: 'Space Grotesk',
                               letterSpacing: 0.08,
-                              color: vm.isDarkMode ? FlartColors.black : FlartColors.white,
+                              color: AppPalette.of(vm.isDarkMode).onAccent,
                             ),
                           ),
                         ),
@@ -623,7 +624,7 @@ class _AdPublisherModalState extends State<AdPublisherModal> {
         decoration: BoxDecoration(
           color: isSelected
               ? AppColors.primaryBlueSubtle
-              : (widget.vm.isDarkMode ? AppColors.darkSurface : AppColors.lightSurface),
+              : (AppPalette.of(widget.vm.isDarkMode).surface),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: isSelected ? AppColors.primaryBlue : AppColors.borderRegular,
@@ -640,7 +641,7 @@ class _AdPublisherModalState extends State<AdPublisherModal> {
                 fontWeight: FontWeight.w800,
                 color: isSelected
                     ? AppColors.primaryBlueLight
-                    : (widget.vm.isDarkMode ? FlartColors.white : FlartColors.black),
+                    : (AppPalette.of(widget.vm.isDarkMode).inverse),
               ),
             ),
             const FDSizedBox(height: 2),

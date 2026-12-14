@@ -1,13 +1,13 @@
 import 'package:flartdart/flartdart.dart';
-import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/motion_widgets.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/empty_state_widget.dart';
-import '../../core/widgets/filter_chip_pill.dart';
 import '../../viewmodels/news_app_viewmodel.dart';
+import '../for_you/page_kit.dart';
 import '../headlines/widgets/articles_grid.dart';
 
-/// Explore and deep search view offering free-text query matching, trending hashtags cloud,
-/// and multifaceted sorting.
+/// Explore: free-text search, trending topics and sort controls.
 class ExploreView extends StatelessWidget {
   final NewsAppViewModel vm;
   final bool isMobile;
@@ -22,108 +22,178 @@ class ExploreView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppPalette.of(vm.isDarkMode);
     final results = vm.exploreArticles;
 
     return FDColumn(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Large Search Bar
-        FDContainer(
-          child: AppTextField(
-            key: const ValueKey('explore-search-input'),
-            value: vm.searchQuery,
-            placeholder: 'Search topics, breaking events, entities, or authors...',
-            ariaLabel: 'Search topics, breaking events, entities, or authors',
-            backgroundColor: vm.isDarkMode ? AppColors.darkInput : AppColors.lightInput,
-            borderColor: AppColors.borderRegular,
-            borderRadius: 16,
-            prefixIcon: const FDIcon(icon: FDIcons.search, size: 20, color: FlartColors.grey),
-            suffixIcon: vm.searchQuery.trim().isNotEmpty
-                ? FDGestureDetector(
-                    onTap: () => vm.clearSearchQuery(),
-                    child: const FDIcon(icon: FDIcons.close, size: 18, color: FlartColors.grey),
-                  )
-                : null,
-            onChanged: (val) => vm.setSearchQuery(val),
-            onSubmitted: (val) => vm.setSearchQuery(val),
+        PageIntro(
+          palette: p,
+          isMobile: isMobile,
+          eyebrow: 'Search',
+          title: 'Explore',
+          subtitle: 'Find stories by topic, event, person or author.',
+        ),
+        const FDSizedBox(height: 22),
+
+        // Search bar
+        Reveal(
+          index: 1,
+          child: FDContainer(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              boxShadow: p.cardShadow,
+            ),
+            child: AppTextField(
+              key: const ValueKey('explore-search-input'),
+              value: vm.searchQuery,
+              placeholder: 'Search topics, events, people or authors…',
+              ariaLabel: 'Search topics, events, people or authors',
+              backgroundColor: p.surface,
+              borderColor: p.border,
+              focusColor: p.accent,
+              focusRingColor: p.accentSoft,
+              placeholderColor: p.textSubtle,
+              borderRadius: AppRadius.pill,
+              padding: const EdgeInsets.only(left: 50, right: 48, top: 16, bottom: 16),
+              style: TextStyle(fontSize: 16, fontFamily: AppFonts.body, color: p.text),
+              prefixIcon: FDContainer(
+                padding: const EdgeInsets.only(left: 10),
+                child: FDIcon(icon: FDIcons.search, size: 22, color: p.accent),
+              ),
+              suffixIcon: vm.searchQuery.trim().isNotEmpty
+                  ? FDInkWell(
+                      onTap: () => vm.clearSearchQuery(),
+                      hoverColor: p.surfaceAlt,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      child: FDContainer(
+                        padding: const EdgeInsets.all(6),
+                        child: FDIcon(icon: FDIcons.close, size: 18, color: p.textMuted),
+                      ),
+                    )
+                  : null,
+              onChanged: (val) => vm.setSearchQuery(val),
+              onSubmitted: (val) => vm.setSearchQuery(val),
+            ),
           ),
         ),
-        const FDSizedBox(height: 16),
+        const FDSizedBox(height: 18),
 
-        // Trending Topic Pills (real topics only; hidden when there are none)
+        // Trending topics (real topics only; hidden when there are none)
         if (vm.trendingTags.isNotEmpty)
-        FDRow(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            const FDText('Trending: ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: FlartColors.grey)),
-            const FDSizedBox(width: 8),
-            Expanded(
-              child: FDSingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: FDRow(
-                  children: vm.trendingTags.map((t) {
-                    final tagQuery = t.replaceAll('#', '');
-                    final isSelected = vm.searchQuery.trim().toLowerCase() == tagQuery.toLowerCase();
-                    return FilterChipPill(
-                      label: t,
-                      isSelected: isSelected,
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      onTap: () => vm.setSearchQuery(tagQuery),
-                      isDarkMode: vm.isDarkMode,
-                    );
-                  }).toList(),
-                ),
-              ),
-            ),
-          ],
-        ),
-        const FDSizedBox(height: 20),
-
-        // Sort By & Results Count Bar
-        FDWrap(
-          alignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          runSpacing: 8,
-          cssStyle: const {'width': '100%', 'max-width': '100%'},
-          children: [
-            FDText(
-              '${results.length} ${results.length == 1 ? 'story' : 'stories'} found',
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: FlartColors.grey),
-            ),
-            FDWrap(
-              spacing: 6,
-              runSpacing: 6,
+          Reveal(
+            index: 2,
+            child: FDRow(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              spacing: 10,
               children: [
-                FilterChipPill(
-                  label: 'Latest',
-                  isSelected: vm.sortBy == 'latest',
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  onTap: () => vm.setSortBy('latest'),
-                  isDarkMode: vm.isDarkMode,
+                FDRow(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  spacing: 5,
+                  cssStyle: const {'flex-shrink': '0'},
+                  children: [
+                    FDIcon(icon: 'trending_up', size: 18, color: p.accent),
+                    if (!isMobile) Eyebrow('Trending', palette: p),
+                  ],
                 ),
-                FilterChipPill(
-                  label: 'Most Read',
-                  isSelected: vm.sortBy == 'most_read',
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  onTap: () => vm.setSortBy('most_read'),
-                  isDarkMode: vm.isDarkMode,
+                Expanded(
+                  child: ChipScroller(
+                    children: [
+                      for (final t in vm.trendingTags)
+                        SelectChip(
+                          label: t,
+                          dense: true,
+                          selected: vm.searchQuery.trim().toLowerCase() == t.replaceAll('#', '').toLowerCase(),
+                          palette: p,
+                          onTap: () => vm.setSearchQuery(t.replaceAll('#', '')),
+                        ),
+                    ],
+                  ),
                 ),
               ],
             ),
-          ],
-        ),
-        const FDSizedBox(height: 16),
+          ),
+        const FDSizedBox(height: 22),
 
-        // Search Results Grid or Empty State
+        // Result count + sort
+        Reveal(
+          index: 3,
+          child: FDWrap(
+            alignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 10,
+            runSpacing: 10,
+            cssStyle: const {'width': '100%', 'max-width': '100%'},
+            children: [
+              FDText.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: '${results.length}',
+                      style: TextStyle(color: p.accent, fontWeight: FontWeight.w700),
+                    ),
+                    TextSpan(text: ' ${results.length == 1 ? 'story' : 'stories'}'),
+                  ],
+                ),
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                  fontFamily: AppFonts.display,
+                  letterSpacing: -0.3,
+                  color: p.text,
+                ),
+              ),
+              FDContainer(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: p.surfaceAlt,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+                child: FDRow(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 4,
+                  children: [
+                    SelectChip(
+                      label: 'Latest',
+                      icon: 'schedule',
+                      dense: true,
+                      selected: vm.sortBy == 'latest',
+                      palette: p,
+                      onTap: () => vm.setSortBy('latest'),
+                    ),
+                    SelectChip(
+                      label: 'Most read',
+                      icon: 'local_fire_department',
+                      dense: true,
+                      selected: vm.sortBy == 'most_read',
+                      palette: p,
+                      onTap: () => vm.setSortBy('most_read'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const FDSizedBox(height: 18),
+
+        // Results or empty state
         if (results.isEmpty)
-          const EmptyStateWidget(
-            emoji: '🔍',
-            title: 'No stories found matching your query',
-            description: 'Try searching for broader keywords or browsing by category.',
+          const Reveal(
+            index: 4,
+            child: EmptyStateWidget(
+              emoji: '🔍',
+              title: 'No stories match your search',
+              description: 'Try a broader keyword, or pick one of the trending topics above.',
+            ),
           )
         else
-          ArticlesGrid(articles: results, columns: isMobile ? 1 : (isTablet ? 2 : 3), vm: vm),
+          Reveal(
+            index: 4,
+            child: ArticlesGrid(articles: results, columns: isMobile ? 1 : (isTablet ? 2 : 3), vm: vm),
+          ),
       ],
     );
   }

@@ -1,7 +1,9 @@
 import 'package:flartdart/flartdart.dart';
-import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/motion_widgets.dart';
 import '../../core/utils/web_dom_helper.dart';
 import '../../viewmodels/news_app_viewmodel.dart';
+import 'overlay_kit.dart';
 
 /// Modal for tuning user interests and topics to steer algorithmic feed personalization.
 class InterestsModal extends StatefulWidget {
@@ -42,162 +44,140 @@ class _InterestsModalState extends State<InterestsModal> {
   Widget build(BuildContext context) {
     final vm = widget.vm;
     final isMobile = widget.isMobile;
+    final p = AppPalette.of(vm.isDarkMode);
+    final interests = vm.allAvailableInterests;
+    final selectedCount = interests.where(vm.userInterests.contains).length;
 
-    return FDContainer(
-      onClick: () => vm.closeInterestsModal(),
-      decoration: const BoxDecoration(color: FlartColor('rgba(0, 0, 0, 0.85)')),
-      cssStyle: const {
-        'position': 'fixed',
-        'top': '0',
-        'left': '0',
-        'right': '0',
-        'bottom': '0',
-        'z-index': '1000',
-        'overflow-y': 'auto',
-      },
-      child: FDCenter(
-        cssStyle: const {
-          'height': 'auto',
-          'min-height': '100%',
-          'align-items': 'safe center',
-        },
-        child: FDElement(
-          tag: 'div',
-          id: 'interests-modal-dialog',
-          attributes: const {
-            'role': 'dialog',
-            'aria-modal': 'true',
-            'aria-label': 'Tune Your Intelligence Feed',
-          },
-          styles: {
-            'box-sizing': 'border-box',
-            'width': isMobile ? 'calc(100% - 16px)' : 'min(600px, calc(100% - 48px))',
-            'max-width': 'calc(100vw - 16px)',
-            'min-width': '0',
-            'margin': isMobile ? '8px auto' : '24px auto',
-            'cursor': 'default',
-          },
-          events: {
-            'click': (dynamic e) => stopEventPropagation(e),
-          },
-          children: [
-            FDContainer(
-              decoration: BoxDecoration(
-                color: vm.isDarkMode ? AppColors.darkCard : AppColors.lightCard,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppColors.borderRegular, width: 1),
-              ),
-              cssStyle: const {'width': '100%', 'max-width': '100%', 'min-width': '0', 'box-sizing': 'border-box'},
-              child: FDConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 600, maxHeight: 600),
-                cssStyle: const {'width': '100%', 'max-width': '100%', 'min-width': '0'},
-                child: FDSingleChildScrollView(
-                  cssStyle: {
-                    'max-height': isMobile ? 'calc(100vh - 20px)' : 'min(600px, calc(100vh - 48px))',
-                  },
-                  child: FDContainer(
-                    padding: EdgeInsets.all(isMobile ? 16 : 28),
-                    cssStyle: const {
-                      'width': '100%',
-                      'max-width': '100%',
-                      'min-width': '0',
-                      'box-sizing': 'border-box',
-                      'overflow-wrap': 'break-word',
-                    },
-                    child: FDColumn(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      cssStyle: const {'width': '100%', 'min-width': '0', 'max-width': '100%'},
-                      children: [
-                        FDRow(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            const Expanded(
-                              child: FDText(
-                                'Tune Your Intelligence Feed',
-                                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                              ),
-                            ),
-                            const FDSizedBox(width: 8),
-                            FDGestureDetector(
-                              key: const ValueKey('interests-close-btn'),
-                              onTap: () => vm.closeInterestsModal(),
-                              child: const FDIcon(
-                                icon: FDIcons.close,
-                                size: 24,
-                                color: FlartColors.grey,
-                                semanticLabel: 'Close topics selector',
-                              ),
-                            ),
-                          ],
-                        ),
-                        const FDSizedBox(height: 8),
-                        const FDText(
-                          'Select topics to weight algorithmic recommendations in your "For You" stream.',
-                          style: TextStyle(fontSize: 12, color: FlartColors.grey),
-                        ),
-                        const FDSizedBox(height: 20),
-
-                        FDWrap(
-                          spacing: 10,
-                          runSpacing: 10,
-                          children: vm.allAvailableInterests.map((interest) {
-                            final isSelected = vm.userInterests.contains(interest);
-
-                            return FDGestureDetector(
-                              onTap: () => vm.toggleInterest(interest),
-                              child: FDContainer(
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                                decoration: BoxDecoration(
-                                  color: isSelected
-                                      ? AppColors.primaryBlue
-                                      : (vm.isDarkMode ? AppColors.borderSubtle : AppColors.lightInput),
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(
-                                    color: isSelected ? AppColors.primaryBlue : AppColors.borderRegular,
-                                    width: 1,
-                                  ),
-                                ),
-                                child: FDRow(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (isSelected) const FDText('✓ ', style: TextStyle(fontSize: 12, color: FlartColors.white)),
-                                    FDText(
-                                      interest,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                        color: isSelected ? FlartColors.white : (vm.isDarkMode ? FlartColors.white : FlartColors.black),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                        const FDSizedBox(height: 20),
-
-                        FDGestureDetector(
-                          onTap: () => vm.closeInterestsModal(),
-                          child: FDContainer(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            decoration: BoxDecoration(
-                              color: AppColors.primaryBlue,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: const FDCenter(
-                              child: FDText(
-                                'Save & Update Feed',
-                                style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: FlartColors.white),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+    return ModalShell(
+      palette: p,
+      // Entrance comes from the global `spring-modal-in` rule for this id.
+      animate: false,
+      dialogId: 'interests-modal-dialog',
+      ariaLabel: 'Choose your topics',
+      onDismiss: () => vm.closeInterestsModal(),
+      maxWidth: 600,
+      isMobile: isMobile,
+      child: FDColumn(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        cssStyle: const {'width': '100%', 'min-width': '0', 'max-width': '100%'},
+        children: [
+          DialogHeader(
+            palette: p,
+            isMobile: isMobile,
+            eyebrow: Eyebrow('Personalise', palette: p, accent: true),
+            title: 'Choose your topics',
+            subtitle: 'Pick what you care about and we\'ll weight your For You feed towards it.',
+            onClose: () => vm.closeInterestsModal(),
+            closeLabel: 'Close topics selector',
+            closeKey: const ValueKey('interests-close-btn'),
+          ),
+          const FDSizedBox(height: 22),
+          FDWrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (var i = 0; i < interests.length; i++)
+                Reveal(
+                  index: i,
+                  offsetY: 10,
+                  scale: 0.9,
+                  child: _InterestChip(
+                    label: interests[i],
+                    selected: vm.userInterests.contains(interests[i]),
+                    palette: p,
+                    onTap: () => vm.toggleInterest(interests[i]),
                   ),
                 ),
+            ],
+          ),
+          const FDSizedBox(height: 26),
+          FDRow(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            spacing: 12,
+            cssStyle: const {'flex-wrap': 'wrap'},
+            children: [
+              FDText(
+                selectedCount == 1 ? '1 topic selected' : '$selectedCount topics selected',
+                style: TextStyle(fontSize: 13, fontFamily: AppFonts.body, color: p.textMuted),
+              ),
+              FireButton(
+                label: 'Save and update feed',
+                icon: FDIcons.check,
+                palette: p,
+                expand: isMobile,
+                onPressed: () => vm.closeInterestsModal(),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Topic chip: fills fire red when selected, with an animated check.
+class _InterestChip extends StatefulWidget {
+  const _InterestChip({
+    required this.label,
+    required this.selected,
+    required this.palette,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final AppPalette palette;
+  final VoidCallback onTap;
+
+  @override
+  State<_InterestChip> createState() => _InterestChipState();
+}
+
+class _InterestChipState extends State<_InterestChip> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.palette;
+    final sel = widget.selected;
+    final fg = sel ? p.onAccent : (_hover ? p.accent : p.text);
+    return FDInkWell(
+      onTap: widget.onTap,
+      onHover: (h) {
+        if (h != _hover) setState(() => _hover = h);
+      },
+      hoverColor: FlartColors.transparent,
+      splashColor: FlartColors.transparent,
+      borderRadius: BorderRadius.circular(AppRadius.pill),
+      child: FDAnimatedContainer(
+        duration: AppMotion.medium,
+        curve: Curves.fastOutSlowIn,
+        padding: EdgeInsets.only(left: sel ? 10 : 16, right: 16, top: 9, bottom: 9),
+        decoration: BoxDecoration(
+          color: sel ? p.accent : (_hover ? p.accentSoft : p.surfaceAlt),
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          border: Border.all(color: sel ? p.accent : (_hover ? p.accentBorder : p.border), width: 1),
+          boxShadow: sel ? p.accentGlow : const [],
+        ),
+        child: FDRow(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          spacing: 6,
+          children: [
+            if (sel)
+              AnimatedScale(
+                scale: 1,
+                duration: AppMotion.fast,
+                child: FDIcon(icon: FDIcons.check, size: 15, color: p.onAccent),
+              ),
+            FDText(
+              widget.label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: sel ? FontWeight.w600 : FontWeight.w500,
+                fontFamily: AppFonts.body,
+                color: fg,
               ),
             ),
           ],

@@ -1,4 +1,5 @@
 import 'package:flartdart/flartdart.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/compact_article_tile.dart';
 import '../../../viewmodels/news_app_viewmodel.dart';
 
@@ -23,10 +24,10 @@ class FullCoverageBlock extends StatelessWidget {
     return FDContainer(
       id: 'full-coverage-block',
       decoration: BoxDecoration(
-        color: vm.isDarkMode ? const FlartColor('#15161C') : const FlartColor('#EFECE4'),
-        borderRadius: BorderRadius.circular(3),
+        color: AppPalette.of(vm.isDarkMode).surfaceAlt,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
         border: Border.all(
-          color: vm.isDarkMode ? const FlartColor('#33353F') : const FlartColor('#C8C4B7'),
+          color: AppPalette.of(vm.isDarkMode).borderStrong,
           width: 1,
         ),
       ),
@@ -56,27 +57,27 @@ class FullCoverageBlock extends StatelessWidget {
                   FDContainer(
                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                     decoration: BoxDecoration(
-                      color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
-                      borderRadius: BorderRadius.circular(2),
+                      color: AppPalette.of(vm.isDarkMode).inverse,
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
                     ),
                     child: FDText(
                       '❖',
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
-                        color: vm.isDarkMode ? FlartColors.black : FlartColors.white,
+                        color: AppPalette.of(vm.isDarkMode).onInverse,
                       ),
                     ),
                   ),
                   const FDSizedBox(width: 8),
                   FDText(
-                    'COMPREHENSIVE DOSSIER',
+                    'Full coverage',
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w900,
                       fontFamily: 'Space Grotesk',
                       letterSpacing: 0.1,
-                      color: vm.isDarkMode ? const FlartColor('#F4F3EE') : const FlartColor('#111111'),
+                      color: AppPalette.of(vm.isDarkMode).text,
                     ),
                   ),
                 ],
@@ -85,14 +86,14 @@ class FullCoverageBlock extends StatelessWidget {
                 onTap: () => vm.openFullCoverage(),
                 child: FDText(
                   cluster.alternativePerspectives.isNotEmpty
-                      ? 'VIEW ALL ${1 + cluster.alternativePerspectives.length} PERSPECTIVES →'
-                      : 'VIEW FULL COVERAGE →',
+                      ? 'See all ${1 + cluster.alternativePerspectives.length} perspectives →'
+                      : 'Full coverage →',
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w900,
                     fontFamily: 'Space Grotesk',
                     letterSpacing: 0.08,
-                    color: vm.isDarkMode ? const FlartColor('#D4CFBE') : const FlartColor('#333333'),
+                    color: AppPalette.of(vm.isDarkMode).textSecondary,
                   ),
                 ),
               ),
@@ -104,9 +105,9 @@ class FullCoverageBlock extends StatelessWidget {
             style: TextStyle(
               fontSize: 19,
               fontWeight: FontWeight.w900,
-              fontFamily: 'Playfair Display',
+              fontFamily: 'Space Grotesk',
               letterSpacing: -0.01,
-              color: vm.isDarkMode ? const FlartColor('#F4F3EE') : const FlartColor('#111111'),
+              color: AppPalette.of(vm.isDarkMode).text,
             ),
           ),
           const FDSizedBox(height: 14),

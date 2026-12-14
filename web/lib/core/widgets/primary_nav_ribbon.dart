@@ -1,9 +1,10 @@
 import 'package:flartdart/flartdart.dart';
 import '../../viewmodels/news_app_viewmodel.dart';
-import '../constants/app_colors.dart';
+import '../theme/app_theme.dart';
 import 'centered_shell.dart';
 
-/// Navigation ribbon for primary view modes: Headlines, For You, Local, Markets, Library, Explore.
+/// Primary section tabs. The active tab is fire red with an underline that
+/// grows in (FDAnimatedContainer); others get a soft hover wash.
 class PrimaryNavRibbon extends StatelessWidget {
   final NewsAppViewModel vm;
   final bool isMobile;
@@ -16,102 +17,125 @@ class PrimaryNavRibbon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppPalette.of(vm.isDarkMode);
+    final saved = vm.bookmarkedIds.length + vm.readLaterIds.length;
     final navItems = [
-      {'id': 'headlines', 'name': 'FRONT PAGE', 'icon': '✦'},
-      {'id': 'for_you', 'name': 'CURATED', 'icon': '✦'},
-      {'id': 'local', 'name': 'CITY CHRONICLE', 'icon': '✦'},
-      {'id': 'markets', 'name': 'FINANCE & TRADE', 'icon': '✦'},
-      {'id': 'library', 'name': 'THE ARCHIVE', 'icon': '✦', 'badge': '${vm.bookmarkedIds.length + vm.readLaterIds.length}'},
-      {'id': 'explore', 'name': 'TOPICS & SEARCH', 'icon': '✦'},
-      {'id': 'profile', 'name': 'SUBSCRIBER DESK', 'icon': '✦'},
+      ('headlines', 'Top stories', 'bolt', 0),
+      ('for_you', 'For you', 'auto_awesome', 0),
+      ('local', 'Local', 'location_on', 0),
+      ('markets', 'Markets', 'show_chart', 0),
+      ('library', 'Saved', 'bookmark', saved),
+      ('explore', 'Explore', 'explore', 0),
+      ('profile', 'Account', 'person', 0),
     ];
 
     return FDContainer(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: vm.isDarkMode ? AppColors.darkNav : AppColors.lightNav,
-        border: Border(
-          bottom: BorderSide(
-            color: vm.isDarkMode ? const FlartColor('#2A2B33') : const FlartColor('#D4CFBE'),
-            width: 1,
-          ),
-        ),
+        color: p.surface,
+        border: Border(bottom: BorderSide(color: p.border, width: 1)),
       ),
       child: CenteredShell(
-        padding: EdgeInsets.symmetric(horizontal: isMobile ? 12 : 28, vertical: 7),
+        padding: EdgeInsets.symmetric(horizontal: isMobile ? 8 : 24),
         child: FDSingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: FDRow(
             mainAxisSize: MainAxisSize.min,
-            children: navItems.map((item) {
-              final isSelected = vm.activeScreen == item['id'];
-              final badge = item['badge'];
-
-              return FDGestureDetector(
-                onTap: () => vm.setActiveScreen(item['id']!),
-                child: FDContainer(
-                  margin: const EdgeInsets.only(right: 6),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? (vm.isDarkMode ? FlartColors.white : FlartColors.black)
-                        : (vm.isDarkMode ? const FlartColor('#17181E') : const FlartColor('#FAF9F5')),
-                    borderRadius: BorderRadius.circular(2),
-                    border: Border.all(
-                      color: isSelected
-                          ? (vm.isDarkMode ? FlartColors.white : FlartColors.black)
-                          : (vm.isDarkMode ? const FlartColor('#2D2F38') : const FlartColor('#C8C4B6')),
-                      width: 1,
-                    ),
-                  ),
-                  cssStyle: const {
-                    'transition': 'all 0.18s ease',
-                    'cursor': 'pointer',
-                  },
-                  child: FDRow(
-                    children: [
-                      FDText(
-                        item['name']!,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
-                          fontFamily: 'Space Grotesk',
-                          letterSpacing: 0.08,
-                          color: isSelected
-                              ? (vm.isDarkMode ? FlartColors.black : FlartColors.white)
-                              : (vm.isDarkMode ? const FlartColor('#EAE8E0') : const FlartColor('#222222')),
-                        ),
-                      ),
-                      if (badge != null && badge != '0') ...[
-                        const FDSizedBox(width: 6),
-                        FDContainer(
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? (vm.isDarkMode ? const FlartColor('#E2DFD2') : const FlartColor('#222222'))
-                                : (vm.isDarkMode ? const FlartColor('#2A2B33') : const FlartColor('#E2DFD2')),
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                          child: FDText(
-                            badge,
-                            style: TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.bold,
-                              fontFamily: 'Space Grotesk',
-                              color: isSelected
-                                  ? (vm.isDarkMode ? FlartColors.black : FlartColors.white)
-                                  : (vm.isDarkMode ? FlartColors.white : FlartColors.black),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+            children: [
+              for (final (id, name, icon, badge) in navItems)
+                _NavTab(
+                  label: name,
+                  icon: icon,
+                  badge: badge,
+                  selected: vm.activeScreen == id,
+                  palette: p,
+                  onTap: () => vm.setActiveScreen(id),
                 ),
-              );
-            }).toList(),
+            ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _NavTab extends StatelessWidget {
+  const _NavTab({
+    required this.label,
+    required this.icon,
+    required this.badge,
+    required this.selected,
+    required this.palette,
+    required this.onTap,
+  });
+
+  final String label;
+  final String icon;
+  final int badge;
+  final bool selected;
+  final AppPalette palette;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palette;
+    final color = selected ? p.accent : p.textMuted;
+    return FDInkWell(
+      onTap: onTap,
+      hoverColor: p.surfaceAlt,
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      child: FDColumn(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          FDContainer(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 11),
+            child: FDRow(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              spacing: 7,
+              cssStyle: const {'white-space': 'nowrap'},
+              children: [
+                FDIcon(icon: icon, size: 18, color: color),
+                FDText(
+                  label,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    fontFamily: AppFonts.body,
+                    color: selected ? p.text : p.textMuted,
+                  ),
+                ),
+                if (badge > 0)
+                  FDContainer(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: selected ? p.accent : p.surfaceAlt,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                    child: FDText(
+                      '$badge',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        fontFamily: AppFonts.display,
+                        color: selected ? p.onAccent : p.textSecondary,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          FDAnimatedContainer(
+            duration: AppMotion.medium,
+            curve: Curves.fastOutSlowIn,
+            height: 3,
+            width: selected ? 28 : 0,
+            decoration: BoxDecoration(
+              color: p.accent,
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -18,6 +18,12 @@ void main() {
       expect(cleanedSummary, isNot(contains('appeared first on')));
     });
 
+    test('RssParser treats a literal "null" feed field as empty', () {
+      expect(RssParser.cleanHtml('null'), isEmpty);
+      expect(RssParser.cleanHtml(' NULL '), isEmpty);
+      expect(RssParser.cleanHtml('Null hypothesis rejected'), 'Null hypothesis rejected');
+    });
+
     test('RssParser.parseDate parses historical RFC 822 dates accurately without falling back to now', () {
       final d2022 = RssParser.parseDate('Thu, 14 Apr 2022 10:15:00 +0000');
       expect(d2022.year, equals(2022));

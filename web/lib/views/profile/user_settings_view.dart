@@ -1,4 +1,5 @@
 import 'package:flartdart/flartdart.dart';
+import '../../core/theme/app_theme.dart';
 import 'package:news_models/news_models.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/widgets/app_text_field.dart';
@@ -70,14 +71,14 @@ class _UserSettingsViewState extends State<UserSettingsView> {
                 cssStyle: const {'min-width': '0', 'max-width': '100%'},
                 children: [
                   SectionHeader(
-                    title: vm.isAuthenticated ? 'Profile & Intelligence Settings' : 'Guest Reader Desk',
+                    title: vm.isAuthenticated ? 'Profile & Intelligence Settings' : 'Guest reader',
                     isDarkMode: vm.isDarkMode,
                   ),
                   const FDSizedBox(height: 4),
                   FDText(
                     vm.isAuthenticated
                         ? 'Manage your personalized topics, reading streaks, Pro subscription, and ad publishing.'
-                        : 'Sign in or register to unlock synced reading streaks, saved archives, and subscriber preferences.',
+                        : 'Sign in to sync your reading streak, saved stories and preferences.',
                     style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
                   ),
                 ],
@@ -88,7 +89,7 @@ class _UserSettingsViewState extends State<UserSettingsView> {
               child: FDContainer(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 decoration: BoxDecoration(
-                  color: vm.isDarkMode ? AppColors.darkCard : AppColors.lightCard,
+                  color: AppPalette.of(vm.isDarkMode).surface,
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: AppColors.borderRegular),
                 ),
@@ -136,7 +137,7 @@ class _UserSettingsViewState extends State<UserSettingsView> {
       return FDContainer(
         padding: EdgeInsets.all(isMobile ? 16 : 24),
         decoration: BoxDecoration(
-          color: vm.isDarkMode ? AppColors.darkCard : AppColors.lightCard,
+          color: AppPalette.of(vm.isDarkMode).surface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: AppColors.borderRegular),
         ),
@@ -157,7 +158,7 @@ class _UserSettingsViewState extends State<UserSettingsView> {
                   height: 52,
                   cssStyle: const {'flex-shrink': '0'},
                   decoration: BoxDecoration(
-                    color: vm.isDarkMode ? const FlartColor('#242630') : const FlartColor('#E2DED2'),
+                    color: AppPalette.of(vm.isDarkMode).surfaceAlt,
                     shape: BoxShape.circle,
                     border: Border.all(color: AppColors.borderRegular, width: 1.5),
                   ),
@@ -167,8 +168,8 @@ class _UserSettingsViewState extends State<UserSettingsView> {
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w900,
-                        fontFamily: 'Cinzel',
-                        color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                        fontFamily: 'Space Grotesk',
+                        color: AppPalette.of(vm.isDarkMode).inverse,
                       ),
                     ),
                   ),
@@ -188,7 +189,7 @@ class _UserSettingsViewState extends State<UserSettingsView> {
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w800,
-                              color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                              color: AppPalette.of(vm.isDarkMode).inverse,
                             ),
                           ),
                           FDContainer(
@@ -206,7 +207,7 @@ class _UserSettingsViewState extends State<UserSettingsView> {
                       ),
                       const FDSizedBox(height: 4),
                       const FDText(
-                        'Sign in to track your reading streak, sync saved articles, and customize subscriber preferences.',
+                        'Sign in to track your reading streak, sync saved stories and set your preferences.',
                         style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                       ),
                     ],
@@ -238,7 +239,7 @@ class _UserSettingsViewState extends State<UserSettingsView> {
                   child: FDContainer(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                     decoration: BoxDecoration(
-                      color: vm.isDarkMode ? AppColors.darkSurface : AppColors.lightSurface,
+                      color: AppPalette.of(vm.isDarkMode).surface,
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: AppColors.borderRegular),
                     ),
@@ -247,7 +248,7 @@ class _UserSettingsViewState extends State<UserSettingsView> {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                      color: AppPalette.of(vm.isDarkMode).inverse,
                     ),
                   ),
                 ),
@@ -264,7 +265,7 @@ class _UserSettingsViewState extends State<UserSettingsView> {
     return FDContainer(
       padding: EdgeInsets.all(isMobile ? 16 : 22),
       decoration: BoxDecoration(
-        color: vm.isDarkMode ? AppColors.darkCard : AppColors.lightCard,
+        color: AppPalette.of(vm.isDarkMode).surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.borderRegular),
       ),
@@ -289,10 +290,10 @@ class _UserSettingsViewState extends State<UserSettingsView> {
                     height: 52,
                     cssStyle: const {'flex-shrink': '0'},
                     decoration: BoxDecoration(
-                      color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                      color: AppPalette.of(vm.isDarkMode).inverse,
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: vm.isDarkMode ? const FlartColor('#C8C6BD') : const FlartColor('#333333'),
+                        color: AppPalette.of(vm.isDarkMode).textSecondary,
                         width: 2,
                       ),
                     ),
@@ -302,8 +303,8 @@ class _UserSettingsViewState extends State<UserSettingsView> {
                         style: TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w900,
-                          fontFamily: 'Cinzel',
-                          color: vm.isDarkMode ? FlartColors.black : FlartColors.white,
+                          fontFamily: 'Space Grotesk',
+                          color: AppPalette.of(vm.isDarkMode).onInverse,
                         ),
                       ),
                     ),
@@ -323,23 +324,23 @@ class _UserSettingsViewState extends State<UserSettingsView> {
                               style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w800,
-                                color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                                color: AppPalette.of(vm.isDarkMode).inverse,
                               ),
                             ),
                             if (user.isPro)
                               FDContainer(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
-                                  borderRadius: BorderRadius.circular(2),
+                                  color: AppPalette.of(vm.isDarkMode).accent,
+                                  borderRadius: BorderRadius.circular(AppRadius.sm),
                                 ),
                                 child: FDText(
-                                  'PRO ✦',
+                                  'PRO',
                                   style: TextStyle(
                                     fontSize: 10,
                                     fontWeight: FontWeight.w900,
                                     fontFamily: 'Space Grotesk',
-                                    color: vm.isDarkMode ? FlartColors.black : FlartColors.white,
+                                    color: AppPalette.of(vm.isDarkMode).onAccent,
                                   ),
                                 ),
                               )
@@ -473,7 +474,7 @@ class _UserSettingsViewState extends State<UserSettingsView> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const FDText(
-          'Edit Profile & Home Dispatch City',
+          'Profile & home city',
           style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
         ),
         const FDSizedBox(height: 10),
@@ -485,7 +486,7 @@ class _UserSettingsViewState extends State<UserSettingsView> {
                 value: _displayNameDraft,
                 placeholder: user.displayName,
                 ariaLabel: 'Display Name',
-                backgroundColor: vm.isDarkMode ? AppColors.darkInput : AppColors.lightInput,
+                backgroundColor: AppPalette.of(vm.isDarkMode).surfaceAlt,
                 borderColor: AppColors.borderRegular,
                 borderRadius: 10,
                 onChanged: (val) => _displayNameDraft = val,
@@ -502,16 +503,16 @@ class _UserSettingsViewState extends State<UserSettingsView> {
               child: FDContainer(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
                 decoration: BoxDecoration(
-                  color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
-                  borderRadius: BorderRadius.circular(4),
+                  color: AppPalette.of(vm.isDarkMode).accent,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
                 child: FDText(
-                  'SAVE PROFILE',
+                  'Save profile',
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w900,
                     fontFamily: 'Space Grotesk',
-                    color: vm.isDarkMode ? FlartColors.black : FlartColors.white,
+                    color: AppPalette.of(vm.isDarkMode).onAccent,
                   ),
                 ),
               ),
@@ -530,8 +531,8 @@ class _UserSettingsViewState extends State<UserSettingsView> {
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
                   color: selected
-                      ? (vm.isDarkMode ? FlartColors.white : FlartColors.black)
-                      : (vm.isDarkMode ? AppColors.darkSurface : AppColors.lightSurface),
+                      ? (AppPalette.of(vm.isDarkMode).inverse)
+                      : (AppPalette.of(vm.isDarkMode).surface),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: AppColors.borderRegular),
                 ),
@@ -541,7 +542,7 @@ class _UserSettingsViewState extends State<UserSettingsView> {
                     fontSize: 11,
                     fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                     color: selected
-                        ? (vm.isDarkMode ? FlartColors.black : FlartColors.white)
+                        ? (AppPalette.of(vm.isDarkMode).onInverse)
                         : AppColors.textSecondary,
                   ),
                 ),
@@ -551,7 +552,7 @@ class _UserSettingsViewState extends State<UserSettingsView> {
         ),
         const FDSizedBox(height: 18),
         const FDText(
-          'Security & Passphrase',
+          'Password & security',
           style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
         ),
         const FDSizedBox(height: 10),
@@ -566,7 +567,7 @@ class _UserSettingsViewState extends State<UserSettingsView> {
                 placeholder: 'Current password',
                 ariaLabel: 'Current password',
                 obscureText: true,
-                backgroundColor: vm.isDarkMode ? AppColors.darkInput : AppColors.lightInput,
+                backgroundColor: AppPalette.of(vm.isDarkMode).surfaceAlt,
                 borderColor: AppColors.borderRegular,
                 borderRadius: 10,
                 onChanged: (val) => _currentPasswordDraft = val,
@@ -577,7 +578,7 @@ class _UserSettingsViewState extends State<UserSettingsView> {
                 placeholder: 'New password (8+ chars)',
                 ariaLabel: 'New password',
                 obscureText: true,
-                backgroundColor: vm.isDarkMode ? AppColors.darkInput : AppColors.lightInput,
+                backgroundColor: AppPalette.of(vm.isDarkMode).surfaceAlt,
                 borderColor: AppColors.borderRegular,
                 borderRadius: 10,
                 onChanged: (val) => _newPasswordDraft = val,
@@ -588,13 +589,13 @@ class _UserSettingsViewState extends State<UserSettingsView> {
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                   decoration: BoxDecoration(
-                    color: vm.isDarkMode ? AppColors.darkSurface : AppColors.lightSurface,
-                    borderRadius: BorderRadius.circular(4),
+                    color: AppPalette.of(vm.isDarkMode).surface,
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
                     border: Border.all(color: AppColors.borderRegular),
                   ),
                   child: const FDCenter(
                     child: FDText(
-                      'UPDATE PASSWORD',
+                      'Update password',
                       style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, fontFamily: 'Space Grotesk'),
                     ),
                   ),
@@ -612,7 +613,7 @@ class _UserSettingsViewState extends State<UserSettingsView> {
                   placeholder: 'Current password',
                   ariaLabel: 'Current password',
                   obscureText: true,
-                  backgroundColor: vm.isDarkMode ? AppColors.darkInput : AppColors.lightInput,
+                  backgroundColor: AppPalette.of(vm.isDarkMode).surfaceAlt,
                   borderColor: AppColors.borderRegular,
                   borderRadius: 10,
                   onChanged: (val) => _currentPasswordDraft = val,
@@ -626,7 +627,7 @@ class _UserSettingsViewState extends State<UserSettingsView> {
                   placeholder: 'New password (8+ chars)',
                   ariaLabel: 'New password',
                   obscureText: true,
-                  backgroundColor: vm.isDarkMode ? AppColors.darkInput : AppColors.lightInput,
+                  backgroundColor: AppPalette.of(vm.isDarkMode).surfaceAlt,
                   borderColor: AppColors.borderRegular,
                   borderRadius: 10,
                   onChanged: (val) => _newPasswordDraft = val,
@@ -638,12 +639,12 @@ class _UserSettingsViewState extends State<UserSettingsView> {
                 child: FDContainer(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                   decoration: BoxDecoration(
-                    color: vm.isDarkMode ? AppColors.darkSurface : AppColors.lightSurface,
-                    borderRadius: BorderRadius.circular(4),
+                    color: AppPalette.of(vm.isDarkMode).surface,
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
                     border: Border.all(color: AppColors.borderRegular),
                   ),
                   child: const FDText(
-                    'UPDATE PASSWORD',
+                    'Update password',
                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, fontFamily: 'Space Grotesk'),
                   ),
                 ),
@@ -674,7 +675,7 @@ class _UserSettingsViewState extends State<UserSettingsView> {
     return FDContainer(
       padding: EdgeInsets.all(isMobile ? 16 : 22),
       decoration: BoxDecoration(
-        color: vm.isDarkMode ? AppColors.darkCard : AppColors.lightCard,
+        color: AppPalette.of(vm.isDarkMode).surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isPro ? AppColors.accentPurple : AppColors.borderRegular,
@@ -760,20 +761,20 @@ class _UserSettingsViewState extends State<UserSettingsView> {
                   child: FDContainer(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     decoration: BoxDecoration(
-                      color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
-                      borderRadius: BorderRadius.circular(2),
+                      color: AppPalette.of(vm.isDarkMode).accent,
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
                     ),
                     child: FDRow(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         FDText(
-                          'UPGRADE TO PRO — \$4.99/MO',
+                          'Upgrade to Pro — \$4.99/mo',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w900,
                             fontFamily: 'Space Grotesk',
                             letterSpacing: 0.08,
-                            color: vm.isDarkMode ? FlartColors.black : FlartColors.white,
+                            color: AppPalette.of(vm.isDarkMode).onAccent,
                           ),
                         ),
                       ],
@@ -844,7 +845,7 @@ class _UserSettingsViewState extends State<UserSettingsView> {
     return FDContainer(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: vm.isDarkMode ? AppColors.darkCard : AppColors.lightCard,
+        color: AppPalette.of(vm.isDarkMode).surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.borderRegular),
       ),
@@ -873,7 +874,7 @@ class _UserSettingsViewState extends State<UserSettingsView> {
                   decoration: BoxDecoration(
                     color: isFollowed
                         ? AppColors.primaryBlue
-                        : (vm.isDarkMode ? AppColors.darkSurface : AppColors.lightSurface),
+                        : (AppPalette.of(vm.isDarkMode).surface),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
                       color: isFollowed ? AppColors.primaryBlue : AppColors.borderRegular,
@@ -898,7 +899,7 @@ class _UserSettingsViewState extends State<UserSettingsView> {
                           fontWeight: isFollowed ? FontWeight.w800 : FontWeight.w600,
                           color: isFollowed
                               ? FlartColors.white
-                              : (vm.isDarkMode ? FlartColors.white : FlartColors.black),
+                              : (AppPalette.of(vm.isDarkMode).inverse),
                         ),
                       ),
                     ],
@@ -918,7 +919,7 @@ class _UserSettingsViewState extends State<UserSettingsView> {
     return FDContainer(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: vm.isDarkMode ? AppColors.darkCard : AppColors.lightCard,
+        color: AppPalette.of(vm.isDarkMode).surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.borderRegular),
       ),
@@ -967,7 +968,7 @@ class _UserSettingsViewState extends State<UserSettingsView> {
     return FDContainer(
       padding: EdgeInsets.all(isMobile ? 16 : 22),
       decoration: BoxDecoration(
-        color: vm.isDarkMode ? AppColors.darkCard : AppColors.lightCard,
+        color: AppPalette.of(vm.isDarkMode).surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.borderRegular),
       ),
@@ -1070,7 +1071,7 @@ class _UserSettingsViewState extends State<UserSettingsView> {
                 margin: const EdgeInsets.only(bottom: 10),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: vm.isDarkMode ? AppColors.darkSurface : AppColors.lightSurface,
+                  color: AppPalette.of(vm.isDarkMode).surface,
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: AppColors.borderSubtle),
                 ),
@@ -1150,7 +1151,7 @@ class _UserSettingsViewState extends State<UserSettingsView> {
       child: FDContainer(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: vm.isDarkMode ? AppColors.darkSurface : AppColors.lightSurface,
+          color: AppPalette.of(vm.isDarkMode).surface,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: AppColors.borderSubtle),
         ),
@@ -1180,7 +1181,7 @@ class _UserSettingsViewState extends State<UserSettingsView> {
       child: FDContainer(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: vm.isDarkMode ? AppColors.darkSurface : AppColors.lightSurface,
+          color: AppPalette.of(vm.isDarkMode).surface,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: AppColors.borderSubtle),
         ),

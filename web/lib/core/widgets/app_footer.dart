@@ -1,8 +1,8 @@
 import 'package:flartdart/flartdart.dart';
-import '../constants/app_colors.dart';
+import '../theme/app_theme.dart';
 import 'centered_shell.dart';
 
-/// Clean, technology-unbranded footer conforming to syndication standards.
+/// Black footer with a fire-red rule, brand, and feed links.
 class AppFooter extends StatelessWidget {
   final bool isMobile;
   final bool isDarkMode;
@@ -15,113 +15,88 @@ class AppFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const muted = FlartColor('#8F8F8F');
+    TextStyle link() => const TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+          fontFamily: AppFonts.body,
+          color: FlartColor('#D6D6D6'),
+        );
+
     return FDContainer(
       width: double.infinity,
-      decoration: BoxDecoration(
-        color: isDarkMode ? AppColors.darkRibbon : AppColors.lightNav,
-        border: Border(
-          top: BorderSide(
-            color: isDarkMode ? const FlartColor('#33353F') : const FlartColor('#111111'),
-            width: 2,
-          ),
-        ),
+      margin: const EdgeInsets.only(top: 48),
+      decoration: const BoxDecoration(
+        color: FlartColor('#050505'),
+        border: Border(top: BorderSide(color: FlartColor('#E8231A'), width: 3)),
       ),
       child: CenteredShell(
-        padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 28, vertical: 36),
+        padding: EdgeInsets.symmetric(horizontal: isMobile ? 18 : 28, vertical: isMobile ? 32 : 48),
         child: FDColumn(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             FDWrap(
               alignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 16,
-              runSpacing: 16,
-              cssStyle: const {'width': '100%', 'max-width': '100%'},
+              crossAxisAlignment: WrapCrossAlignment.start,
+              spacing: 32,
+              runSpacing: 28,
+              cssStyle: const {'width': '100%'},
               children: [
-                FDContainer(
-                  cssStyle: const {'max-width': '100%', 'min-width': '0'},
-                  child: FDColumn(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      FDText(
-                        'ReadMore',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w900,
-                          fontFamily: 'Cinzel',
-                          letterSpacing: 0.04,
-                          color: isDarkMode ? FlartColors.white : FlartColors.black,
-                        ),
-                      ),
-                      const FDSizedBox(height: 4),
-                      const FDText(
-                        'THE DAILY CHRONICLE OF WORLD AFFAIRS & REAL-TIME DISPATCHES',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          fontFamily: 'Space Grotesk',
-                          letterSpacing: 0.1,
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                FDWrap(
-                  spacing: 14,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+                FDColumn(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 10,
                   children: [
-                    FDLinkText(
-                      text: 'ARCHIVE INDEX',
-                      url: '/sitemap.xml',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: 'Space Grotesk',
-                        letterSpacing: 0.06,
-                        color: AppColors.textSecondary,
-                      ),
+                    FDRow(
+                      mainAxisSize: MainAxisSize.min,
+                      children: const [
+                        FDText(
+                          'ReadMore',
+                          style: TextStyle(
+                            fontSize: 30,
+                            fontWeight: FontWeight.w700,
+                            fontFamily: AppFonts.display,
+                            letterSpacing: -0.03,
+                            color: FlartColors.white,
+                          ),
+                        ),
+                        FDText(
+                          '.',
+                          style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, color: FlartColor('#E8231A')),
+                        ),
+                      ],
                     ),
-                    FDLinkText(
-                      text: 'WIRE SYNDICATION',
-                      url: '/sitemap_news.xml',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: 'Space Grotesk',
-                        letterSpacing: 0.06,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    FDLinkText(
-                      text: 'TELEGRAPH FEED',
-                      url: '/rss.xml',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: 'Space Grotesk',
-                        letterSpacing: 0.06,
-                        color: AppColors.textSecondary,
+                    const FDContainer(
+                      cssStyle: {'max-width': '360px'},
+                      child: FDText(
+                        'Stories from trusted publishers, ranked and grouped so you see the whole picture.',
+                        style: TextStyle(fontSize: 14, fontFamily: AppFonts.body, color: muted, height: 1.6),
                       ),
                     ),
                   ],
                 ),
+                FDColumn(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 10,
+                  children: [
+                    const FDText(
+                      'FEEDS',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, fontFamily: AppFonts.display, letterSpacing: 0.12, color: FlartColor('#E8231A')),
+                    ),
+                    FDLinkText(text: 'RSS feed', url: '/rss.xml', style: link()),
+                    FDLinkText(text: 'Sitemap', url: '/sitemap.xml', style: link()),
+                    FDLinkText(text: 'News sitemap', url: '/sitemap_news.xml', style: link()),
+                  ],
+                ),
               ],
             ),
-            const FDSizedBox(height: 24),
-            FDDivider(color: isDarkMode ? const FlartColor('#262830') : const FlartColor('#D4CFBE')),
-            const FDSizedBox(height: 16),
-            const FDText(
-              '✦ ESTABLISHED MDCCCLXXXVIII · CIRCULATING THROUGHOUT THE PRINCIPAL CITIES OF THE WORLD · ALL RIGHTS RESERVED',
-              style: TextStyle(
-                fontSize: 10,
-                fontFamily: 'Space Grotesk',
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.06,
-                color: AppColors.textMuted,
-              ),
+            const FDSizedBox(height: 32),
+            const FDDivider(color: FlartColor('#1F1F1F')),
+            const FDSizedBox(height: 18),
+            FDText(
+              '© ${DateTime.now().year} ReadMore. Headlines and summaries link to their original publishers.',
+              style: const TextStyle(fontSize: 12, fontFamily: AppFonts.body, color: muted),
             ),
           ],
         ),

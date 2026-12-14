@@ -1,14 +1,15 @@
 import 'package:flartdart/flartdart.dart';
 import 'package:news_models/news_models.dart';
-import '../constants/app_colors.dart';
+import '../theme/app_theme.dart';
+import '../theme/motion_widgets.dart';
 import '../utils/time_formatter.dart';
-import '../utils/web_dom_helper.dart';
 import '../../viewmodels/news_app_viewmodel.dart';
 import 'article_meta_bar.dart';
 import 'interaction_pill.dart';
 
-/// Versatile Bento-style news article card with cover image, category badge,
-/// reading time, metadata byline, headline, summary, and action pills.
+/// Story card: cover image (zooms on hover), category tag, read time,
+/// publisher line, headline, summary and Save / Later / Like actions.
+/// The whole card lifts with a fire-red edge on hover ([HoverLift]).
 class ArticleCard extends StatelessWidget {
   final Article article;
   final NewsAppViewModel vm;
@@ -25,39 +26,28 @@ class ArticleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppPalette.of(vm.isDarkMode);
     final isBookmarked = vm.isBookmarked(article.id);
     final isReadLater = vm.isReadLater(article.id);
     final isLiked = vm.isLiked(article.id);
 
-    return FDGestureDetector(
-      onTap: () => vm.openArticleReader(article),
-      child: FDContainer(
-        id: 'card-${article.id}',
-        margin: const EdgeInsets.only(bottom: 20),
-        decoration: BoxDecoration(
-          color: vm.isDarkMode ? AppColors.darkCard : AppColors.lightCard,
-          borderRadius: BorderRadius.circular(4),
-          border: Border.all(
-            color: vm.isDarkMode ? AppColors.borderRegular : const FlartColor('#D4CFBE'),
-            width: 1,
-          ),
-          boxShadow: const [
-            BoxShadow(color: FlartColor('rgba(0, 0, 0, 0.08)'), blurRadius: 8, offset: Offset(0, 2)),
-          ],
-        ),
-        cssStyle: const {
-          'width': '100%',
-          'max-width': '100%',
-          'min-width': '0',
-          'box-sizing': 'border-box',
-          'overflow-wrap': 'break-word',
-          'transition': 'transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.28s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.28s ease',
-          'cursor': 'pointer',
-        },
+    return FDContainer(
+      id: 'card-${article.id}',
+      margin: const EdgeInsets.only(bottom: 20),
+      cssStyle: const {
+        'width': '100%',
+        'max-width': '100%',
+        'min-width': '0',
+        'box-sizing': 'border-box',
+        'overflow-wrap': 'break-word',
+      },
+      child: HoverLift(
+        palette: p,
+        radius: AppRadius.lg,
+        onTap: () => vm.openArticleReader(article),
         child: FDColumn(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Cover Image with Overlays
             if (article.imageUrl != null)
               FDStack(
                 children: [
@@ -65,9 +55,7 @@ class ArticleCard extends StatelessWidget {
                     height: imageHeight,
                     width: double.infinity,
                     clipBehavior: Clip.antiAlias,
-                    decoration: const BoxDecoration(
-                      borderRadius: BorderRadius.vertical(top: 14),
-                    ),
+                    color: p.surfaceAlt,
                     child: FDImage.network(
                       article.imageUrl!,
                       height: imageHeight,
@@ -80,102 +68,62 @@ class ArticleCard extends StatelessWidget {
                       },
                     ),
                   ),
-                    // Category Dispatch Stamp
-                    FDPositioned(
-                      top: 10,
-                      left: 10,
-                      child: FDContainer(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: vm.isDarkMode ? const FlartColor('#0D0E11') : const FlartColor('#FFFFFF'),
-                          borderRadius: BorderRadius.circular(2),
-                          border: Border.all(
-                            color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
-                            width: 1,
-                          ),
-                        ),
-                        child: FDText(
-                          '[ ${article.category.toUpperCase()} ]',
-                          style: TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w900,
-                            fontFamily: 'Space Grotesk',
-                            letterSpacing: 0.08,
-                            color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
-                          ),
-                        ),
-                      ),
-                    ),
                   FDPositioned(
-                    top: 10,
-                    right: 10,
-                    child: FDContainer(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: AppColors.darkSurface,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: FDText(
-                        '⚡ ${article.readTimeMinutes}m',
-                        style: const TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ),
+                    top: 12,
+                    left: 12,
+                    child: TagPill(_label(article.category), palette: p, solid: true),
+                  ),
+                  FDPositioned(
+                    top: 12,
+                    right: 12,
+                    child: ImageChip(icon: 'schedule', text: '${article.readTimeMinutes} min'),
                   ),
                 ],
               ),
-
-            // Card Body
             FDContainer(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
               child: FDColumn(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Publisher Meta Bar
+                  if (article.imageUrl == null) ...[
+                    TagPill(_label(article.category), palette: p),
+                    const FDSizedBox(height: 10),
+                  ],
                   ArticleMetaBar(
                     source: article.source,
                     timestamp: formatRelativeTime(article.publishedAt),
                     isDarkMode: vm.isDarkMode,
                     isCompact: true,
                   ),
-                  const FDSizedBox(height: 8),
-
-                  // Headline in Historic Broadsheet Editorial Serif
+                  const FDSizedBox(height: 10),
                   FDText(
                     article.title,
-                    maxLines: 2,
+                    maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                      fontFamily: 'Playfair Display',
-                      height: 1.25,
-                      letterSpacing: -0.015,
-                      color: vm.isDarkMode ? const FlartColor('#F4F3EE') : const FlartColor('#111111'),
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      fontFamily: AppFonts.display,
+                      height: 1.3,
+                      letterSpacing: -0.35,
+                      color: p.text,
                     ),
                   ),
-                  const FDSizedBox(height: 8),
-
-                  // Summary in High-Legibility Newsreader Serif
                   if (showSummary) ...[
+                    const FDSizedBox(height: 8),
                     FDText(
                       article.summary,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 13,
-                        fontFamily: 'Newsreader',
-                        height: 1.45,
-                        color: vm.isDarkMode ? const FlartColor('#A2A098') : const FlartColor('#4A4842'),
+                        fontSize: 14,
+                        fontFamily: AppFonts.body,
+                        height: 1.55,
+                        color: p.textMuted,
                       ),
                     ),
-                    const FDSizedBox(height: 14),
                   ],
-
-                  // Action Pills & Like Count
+                  const FDSizedBox(height: 16),
                   FDWrap(
                     alignment: MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: WrapCrossAlignment.center,
@@ -188,53 +136,30 @@ class ArticleCard extends StatelessWidget {
                         runSpacing: 6,
                         children: [
                           InteractionPill(
-                            icon: FDIcons.favorite,
+                            id: 'pill-save-${article.id}',
+                            icon: isBookmarked ? 'bookmark' : 'bookmark_border',
                             label: isBookmarked ? 'Saved' : 'Save',
-                            color: isBookmarked ? FlartColors.red : FlartColors.grey,
+                            color: p.accent,
+                            isActive: isBookmarked,
                             onTap: () => vm.toggleBookmark(article.id),
                             isDarkMode: vm.isDarkMode,
                           ),
                           InteractionPill(
-                            icon: FDIcons.hourglass,
+                            id: 'pill-later-${article.id}',
+                            icon: 'schedule',
                             label: isReadLater ? 'Queued' : 'Later',
-                            color: isReadLater ? FlartColors.amber : FlartColors.grey,
+                            color: p.accent,
+                            isActive: isReadLater,
                             onTap: () => vm.toggleReadLater(article.id),
                             isDarkMode: vm.isDarkMode,
                           ),
                         ],
                       ),
-                      FDElement(
-                        tag: 'div',
-                        attributes: const {'role': 'button', 'tabindex': '0'},
-                        styles: const {'display': 'inline-block', 'cursor': 'pointer'},
-                        events: {
-                          'click': (dynamic e) {
-                            stopEventPropagation(e);
-                            vm.toggleLike(article.id);
-                          },
-                        },
-                        children: [
-                          FDRow(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              FDText(
-                                '${article.likeCount + (isLiked ? 1 : 0)}',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                  color: isLiked ? FlartColors.amber : FlartColors.grey,
-                                ),
-                              ),
-                              const FDSizedBox(width: 4),
-                              FDIcon(
-                                icon: FDIcons.star,
-                                size: 14,
-                                color: isLiked ? FlartColors.amber : FlartColors.grey,
-                              ),
-                            ],
-                          ),
-                        ],
+                      LikeButton(
+                        count: article.likeCount + (isLiked ? 1 : 0),
+                        isLiked: isLiked,
+                        palette: p,
+                        onTap: () => vm.toggleLike(article.id),
                       ),
                     ],
                   ),
@@ -243,6 +168,112 @@ class ArticleCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  static String _label(String category) {
+    final t = category.replaceAll('_', ' ').trim();
+    if (t.isEmpty) return 'News';
+    return t[0].toUpperCase() + t.substring(1).toLowerCase();
+  }
+}
+
+/// Heart + count. The heart pops and tilts when liked (AnimatedScale +
+/// AnimatedRotation); the count turns fire red.
+class LikeButton extends StatelessWidget {
+  final int count;
+  final bool isLiked;
+  final AppPalette palette;
+  final VoidCallback onTap;
+
+  const LikeButton({
+    required this.count,
+    required this.isLiked,
+    required this.palette,
+    required this.onTap,
+    super.key,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palette;
+    final color = isLiked ? p.accent : p.textMuted;
+    return InkGuard(
+      onTap: onTap,
+      label: isLiked ? 'Unlike' : 'Like',
+      child: FDContainer(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        child: FDRow(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          spacing: 5,
+          children: [
+            AnimatedRotation(
+              turns: isLiked ? -0.04 : 0,
+              duration: AppMotion.medium,
+              curve: Curves.bounceOut,
+              child: AnimatedScale(
+                scale: isLiked ? 1.25 : 1.0,
+                duration: AppMotion.medium,
+                curve: Curves.bounceOut,
+                child: FDIcon(icon: isLiked ? 'favorite' : 'favorite_border', size: 17, color: color),
+              ),
+            ),
+            FDText(
+              '$count',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                fontFamily: AppFonts.display,
+                color: color,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Small frosted chip that sits on top of a cover image (read time, badges).
+/// Always light-on-dark so it stays legible over any photo. The blur is CSS
+/// (`backdrop-filter`) since FlartDart has no blur parameter on containers.
+class ImageChip extends StatelessWidget {
+  final String text;
+  final String? icon;
+
+  const ImageChip({required this.text, this.icon, super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    const fg = FlartColor('#FFFFFF');
+    return FDContainer(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: const FlartColor('rgba(10, 10, 10, 0.55)'),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      cssStyle: const {
+        'backdrop-filter': 'blur(8px)',
+        '-webkit-backdrop-filter': 'blur(8px)',
+      },
+      child: FDRow(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        spacing: 4,
+        children: [
+          if (icon != null) FDIcon(icon: icon, size: 13, color: fg),
+          FDText(
+            text,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              fontFamily: AppFonts.body,
+              color: fg,
+            ),
+          ),
+        ],
       ),
     );
   }

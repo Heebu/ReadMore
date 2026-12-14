@@ -1,10 +1,13 @@
 import 'package:flartdart/flartdart.dart';
 import 'package:news_models/news_models.dart';
 import '../../viewmodels/news_app_viewmodel.dart';
-import '../constants/app_colors.dart';
+import '../theme/app_theme.dart';
+import 'article_meta_bar.dart';
 
-/// Numbered article tile for ranked leaderboards (e.g. Editor's Top Reads, Trending Top 5).
-class RankedArticleTile extends StatelessWidget {
+/// Numbered row for ranked lists (Most read, Trending). The #1 rank uses the
+/// animated fire-gradient text; on hover the row gets a soft wash, the number
+/// turns red and the headline nudges right.
+class RankedArticleTile extends StatefulWidget {
   final int rank;
   final Article article;
   final NewsAppViewModel vm;
@@ -17,76 +20,106 @@ class RankedArticleTile extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final rankFormatted = rank < 10 ? '0$rank' : '$rank';
+  State<RankedArticleTile> createState() => _RankedArticleTileState();
+}
 
-    return FDGestureDetector(
+class _RankedArticleTileState extends State<RankedArticleTile> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final vm = widget.vm;
+    final article = widget.article;
+    final p = AppPalette.of(vm.isDarkMode);
+    final rank = widget.rank;
+    final rankFormatted = rank < 10 ? '0$rank' : '$rank';
+    final numberStyle = <String, String>{
+      'font-family': "'${AppFonts.display}', sans-serif",
+      'font-size': '26px',
+      'font-weight': '700',
+      'line-height': '1',
+      'letter-spacing': '-1px',
+      'min-width': '36px',
+      'display': 'inline-block',
+    };
+
+    return FDInkWell(
       onTap: () => vm.openArticleReader(article),
+      onHover: (h) {
+        if (h != _hover) setState(() => _hover = h);
+      },
+      hoverColor: p.surfaceAlt,
+      splashColor: p.accentSoft,
+      borderRadius: BorderRadius.circular(AppRadius.md),
       child: FDContainer(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
         child: FDRow(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Prominent Rank Digits in Broadsheet Serif
-            FDText(
-              rankFormatted,
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w900,
-                fontFamily: 'Playfair Display',
-                color: vm.isDarkMode ? const FlartColor('#D4CFBE') : const FlartColor('#222222'),
-                letterSpacing: -0.05,
-              ),
-            ),
+            // FlartDart text cannot clip a gradient, so #1 uses the
+            // `rm-fire-text` class from index.html.
+            rank == 1
+                ? FDElement(
+                    tag: 'span',
+                    attributes: const {'class': 'rm-fire-text'},
+                    styles: numberStyle,
+                    textContent: rankFormatted,
+                  )
+                : FDElement(
+                    tag: 'span',
+                    styles: {
+                      ...numberStyle,
+                      'color': (_hover ? p.accent : p.textSubtle).toString(),
+                      'transition': 'color 0.28s ease',
+                    },
+                    textContent: rankFormatted,
+                  ),
             const FDSizedBox(width: 12),
-
-            // Title & Publisher
             Expanded(
-              child: FDColumn(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  FDText(
-                    article.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      fontFamily: 'Playfair Display',
-                      letterSpacing: -0.01,
-                      color: vm.isDarkMode ? const FlartColor('#F4F3EE') : const FlartColor('#111111'),
+              child: FDAnimatedContainer(
+                duration: AppMotion.medium,
+                curve: Curves.fastOutSlowIn,
+                padding: EdgeInsets.only(left: _hover ? 4 : 0),
+                child: FDColumn(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    FDText(
+                      article.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        fontFamily: AppFonts.display,
+                        height: 1.35,
+                        letterSpacing: -0.2,
+                        color: p.text,
+                      ),
                     ),
-                  ),
-                  const FDSizedBox(height: 4),
-                  FDRow(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      FDImage.network(
-                        article.source.iconUrl,
-                        width: 12,
-                        height: 12,
-                        borderRadius: BorderRadius.circular(2),
-                        fit: BoxFit.cover,
-                      ),
-                      const FDSizedBox(width: 4),
-                      FDText(
-                        article.source.name,
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: vm.isDarkMode ? const FlartColor('#A2A096') : const FlartColor('#555555'),
-                          fontFamily: 'Space Grotesk',
-                          fontWeight: FontWeight.w700,
+                    const FDSizedBox(height: 6),
+                    FDRow(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      spacing: 6,
+                      children: [
+                        SourceAvatar(source: article.source, size: 14, isDarkMode: vm.isDarkMode),
+                        FDText(
+                          article.source.name,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            fontFamily: AppFonts.body,
+                            color: p.textSecondary,
+                          ),
                         ),
-                      ),
-                      const FDSizedBox(width: 6),
-                      FDText(
-                        '• ${article.readTimeMinutes}m',
-                        style: const TextStyle(fontSize: 10, color: AppColors.textMuted),
-                      ),
-                    ],
-                  ),
-                ],
+                        FDText(
+                          '· ${article.readTimeMinutes} min',
+                          style: TextStyle(fontSize: 12, fontFamily: AppFonts.body, color: p.textMuted),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ],

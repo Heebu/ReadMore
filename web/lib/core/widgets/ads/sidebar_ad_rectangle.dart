@@ -1,4 +1,5 @@
 import 'package:flartdart/flartdart.dart';
+import '../../theme/app_theme.dart';
 import '../../../viewmodels/news_app_viewmodel.dart';
 import '../../constants/app_colors.dart';
 
@@ -30,10 +31,10 @@ class SidebarAdRectangle extends StatelessWidget {
         width: double.infinity,
         margin: const EdgeInsets.only(bottom: 20),
         decoration: BoxDecoration(
-          color: vm.isDarkMode ? AppColors.darkCard : AppColors.lightCard,
-          borderRadius: BorderRadius.circular(4),
+          color: AppPalette.of(vm.isDarkMode).surface,
+          borderRadius: BorderRadius.circular(AppRadius.sm),
           border: Border.all(
-            color: vm.isDarkMode ? AppColors.borderRegular : const FlartColor('#D4CFBE'),
+            color: AppPalette.of(vm.isDarkMode).border,
             width: 1,
           ),
         ),
@@ -49,21 +50,21 @@ class SidebarAdRectangle extends StatelessWidget {
                   FDContainer(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
-                      color: vm.isDarkMode ? const FlartColor('#0D0E11') : const FlartColor('#FFFFFF'),
-                      borderRadius: BorderRadius.circular(2),
+                      color: AppPalette.of(vm.isDarkMode).surface,
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
                       border: Border.all(
-                        color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                        color: AppPalette.of(vm.isDarkMode).inverse,
                         width: 1,
                       ),
                     ),
                     child: FDText(
-                      '[ GOOGLE AD ]',
+                      'Ad · Google',
                       style: TextStyle(
                         fontSize: 9,
                         fontWeight: FontWeight.w900,
                         fontFamily: 'Space Grotesk',
                         letterSpacing: 0.08,
-                        color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                        color: AppPalette.of(vm.isDarkMode).inverse,
                       ),
                     ),
                   ),
@@ -109,7 +110,7 @@ class SidebarAdRectangle extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
-                      color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                      color: AppPalette.of(vm.isDarkMode).inverse,
                       height: 1.25,
                     ),
                     maxLines: 2,
@@ -131,8 +132,8 @@ class SidebarAdRectangle extends StatelessWidget {
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     decoration: BoxDecoration(
-                      color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
-                      borderRadius: BorderRadius.circular(2),
+                      color: AppPalette.of(vm.isDarkMode).accent,
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
                     ),
                     child: FDCenter(
                       child: FDRow(
@@ -145,11 +146,11 @@ class SidebarAdRectangle extends StatelessWidget {
                               fontWeight: FontWeight.w800,
                               fontFamily: 'Space Grotesk',
                               letterSpacing: 0.06,
-                              color: vm.isDarkMode ? FlartColors.black : FlartColors.white,
+                              color: AppPalette.of(vm.isDarkMode).onAccent,
                             ),
                           ),
                           const FDSizedBox(width: 4),
-                          FDText('↗', style: TextStyle(fontSize: 11, color: vm.isDarkMode ? FlartColors.black : FlartColors.white)),
+                          FDText('↗', style: TextStyle(fontSize: 11, color: AppPalette.of(vm.isDarkMode).onInverse)),
                         ],
                       ),
                     ),

@@ -45,3 +45,20 @@ String formatMastheadDate(DateTime date) {
   final month = months[local.month - 1];
   return '$weekday, $month ${local.day}, ${local.year}';
 }
+
+/// "Saturday, 12 December 2026".
+String formatLongDate(DateTime date) {
+  const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  const months = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ];
+  return '${weekdays[date.weekday - 1]}, ${date.day} ${months[date.month - 1]} ${date.year}';
+}
+
+/// "Sat 12 Dec".
+String formatShortDate(DateTime date) {
+  const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return '${weekdays[date.weekday - 1]} ${date.day} ${months[date.month - 1]}';
+}

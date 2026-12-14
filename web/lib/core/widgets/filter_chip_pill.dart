@@ -1,8 +1,10 @@
 import 'package:flartdart/flartdart.dart';
 import '../constants/app_colors.dart';
+import '../theme/app_theme.dart';
 
-/// Reusable pill chip for category selection, city switching, sector filters,
-/// sub-tabs, tags, and topic customization.
+/// Rounded chip for categories, cities, sectors, sub-tabs and tags.
+/// Selected chips fill fire red with a soft glow; the change animates
+/// (FDAnimatedContainer) and chips nudge up on hover (`pill-` id CSS).
 class FilterChipPill extends StatelessWidget {
   final String label;
   final String? iconOrEmoji;
@@ -27,71 +29,69 @@ class FilterChipPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppPalette.of(isDarkMode);
+    final active = activeColor.toString() == AppColors.primaryBlue.toString() ? p.accent : activeColor;
+    final fg = isSelected ? p.onAccent : p.textSecondary;
+    final slug = label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-');
+
     return FDGestureDetector(
       onTap: onTap,
       child: FDContainer(
+        id: 'pill-chip-$slug',
         margin: const EdgeInsets.only(right: 8),
-        padding: padding,
-        cssStyle: const {
-          'transition': 'all 0.22s cubic-bezier(0.16, 1, 0.3, 1)',
-          'cursor': 'pointer',
-        },
-        decoration: BoxDecoration(
-          color: isSelected
-              ? (isDarkMode ? FlartColors.white : FlartColors.black)
-              : (isDarkMode ? const FlartColor('#18191F') : const FlartColor('#FAF9F5')),
-          borderRadius: BorderRadius.circular(3),
-          border: Border.all(
-            color: isSelected
-                ? (isDarkMode ? FlartColors.white : FlartColors.black)
-                : (isDarkMode ? const FlartColor('#2D2F38') : const FlartColor('#C8C4B6')),
-            width: 1,
+        cssStyle: const {'cursor': 'pointer', 'flex': 'none'},
+        child: FDAnimatedContainer(
+          duration: AppMotion.medium,
+          curve: Curves.fastOutSlowIn,
+          padding: padding,
+          decoration: BoxDecoration(
+            color: isSelected ? active : p.surface,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            border: Border.all(color: isSelected ? active : p.border, width: 1),
+            boxShadow: isSelected ? p.accentGlow : const [],
           ),
-        ),
-        child: FDRow(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            if (iconOrEmoji != null) ...[
-              FDText(iconOrEmoji!, style: const TextStyle(fontSize: 12)),
-              const FDSizedBox(width: 5),
-            ],
-            FDText(
-              label.toUpperCase(),
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
-                fontFamily: 'Space Grotesk',
-                letterSpacing: 0.06,
-                color: isSelected
-                    ? (isDarkMode ? FlartColors.black : FlartColors.white)
-                    : (isDarkMode ? const FlartColor('#EAE8E0') : const FlartColor('#222222')),
-              ),
-            ),
-            if (badge != null && badge != '0') ...[
-              const FDSizedBox(width: 6),
-              FDContainer(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? (isDarkMode ? const FlartColor('#E2DFD2') : const FlartColor('#222222'))
-                      : (isDarkMode ? const FlartColor('#2A2B33') : const FlartColor('#E2DFD2')),
-                  borderRadius: BorderRadius.circular(2),
+          child: FDRow(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            spacing: 6,
+            cssStyle: const {'white-space': 'nowrap'},
+            children: [
+              if (iconOrEmoji != null)
+                // Material icon names (e.g. 'bolt') render as icons; anything else as text.
+                RegExp(r'^[a-z_]+$').hasMatch(iconOrEmoji!)
+                    ? FDIcon(icon: iconOrEmoji!, size: 16, color: isSelected ? p.onAccent : p.textMuted)
+                    : FDText(
+                        iconOrEmoji!,
+                        style: TextStyle(fontSize: 13, color: isSelected ? p.onAccent : p.textMuted),
+                      ),
+              FDText(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                  fontFamily: AppFonts.body,
+                  color: fg,
                 ),
-                child: FDText(
-                  badge!,
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.bold,
-                    fontFamily: 'Space Grotesk',
-                    color: isSelected
-                        ? (isDarkMode ? FlartColors.black : FlartColors.white)
-                        : (isDarkMode ? FlartColors.white : FlartColors.black),
+              ),
+              if (badge != null && badge != '0')
+                FDContainer(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: isSelected ? const FlartColor('rgba(255, 255, 255, 0.22)') : p.surfaceAlt,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                  child: FDText(
+                    badge!,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      fontFamily: AppFonts.display,
+                      color: isSelected ? p.onAccent : p.textSecondary,
+                    ),
                   ),
                 ),
-              ),
             ],
-          ],
+          ),
         ),
       ),
     );

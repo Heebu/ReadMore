@@ -1,4 +1,5 @@
 import 'package:flartdart/flartdart.dart';
+import '../../core/theme/app_theme.dart';
 import 'package:news_models/news_models.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/utils/article_helper.dart';
@@ -137,10 +138,10 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                 children: [
                   FDContainer(
                     decoration: BoxDecoration(
-                      color: vm.isDarkMode ? const FlartColor('#111217') : const FlartColor('#F7F5F0'),
-                      borderRadius: BorderRadius.circular(4),
+                      color: AppPalette.of(vm.isDarkMode).bg,
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
                       border: Border.all(
-                        color: vm.isDarkMode ? const FlartColor('#33353F') : const FlartColor('#C8C4B7'),
+                        color: AppPalette.of(vm.isDarkMode).borderStrong,
                         width: 1,
                       ),
                       boxShadow: const [
@@ -219,21 +220,21 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                       FDContainer(
                                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                         decoration: BoxDecoration(
-                                          color: vm.isDarkMode ? const FlartColor('#1A1B22') : const FlartColor('#E8E4D8'),
-                                          borderRadius: BorderRadius.circular(2),
+                                          color: AppPalette.of(vm.isDarkMode).surfaceAlt,
+                                          borderRadius: BorderRadius.circular(AppRadius.sm),
                                           border: Border.all(
-                                            color: vm.isDarkMode ? const FlartColor('#33353F') : const FlartColor('#C8C4B7'),
+                                            color: AppPalette.of(vm.isDarkMode).borderStrong,
                                             width: 1,
                                           ),
                                         ),
                                         child: FDText(
-                                          '[ ${article.category.toUpperCase()} DISPATCH ]',
+                                          article.category.toUpperCase(),
                                           style: TextStyle(
                                             fontSize: 10,
                                             fontWeight: FontWeight.w900,
                                             fontFamily: 'Space Grotesk',
                                             letterSpacing: 0.08,
-                                            color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                                            color: AppPalette.of(vm.isDarkMode).inverse,
                                           ),
                                         ),
                                       ),
@@ -242,10 +243,10 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                         FDContainer(
                                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                           decoration: BoxDecoration(
-                                            color: vm.isDarkMode ? const FlartColor('#1A1B22') : const FlartColor('#E8E4D8'),
-                                            borderRadius: BorderRadius.circular(2),
+                                            color: AppPalette.of(vm.isDarkMode).surfaceAlt,
+                                            borderRadius: BorderRadius.circular(AppRadius.sm),
                                             border: Border.all(
-                                              color: vm.isDarkMode ? const FlartColor('#33353F') : const FlartColor('#C8C4B7'),
+                                              color: AppPalette.of(vm.isDarkMode).borderStrong,
                                               width: 1,
                                             ),
                                           ),
@@ -258,7 +259,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                                 child: FDIcon(
                                                   icon: FDIcons.arrow_back,
                                                   size: 12,
-                                                  color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                                                  color: AppPalette.of(vm.isDarkMode).inverse,
                                                 ),
                                               ),
                                               const FDSizedBox(width: 6),
@@ -268,7 +269,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                                   fontSize: 10,
                                                   fontWeight: FontWeight.w800,
                                                   fontFamily: 'Space Grotesk',
-                                                  color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                                                  color: AppPalette.of(vm.isDarkMode).inverse,
                                                 ),
                                               ),
                                               const FDSizedBox(width: 6),
@@ -277,18 +278,18 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                                 child: FDIcon(
                                                   icon: FDIcons.arrow_forward,
                                                   size: 12,
-                                                  color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                                                  color: AppPalette.of(vm.isDarkMode).inverse,
                                                 ),
                                               ),
                                             ],
                                           ),
                                         ),
                                       FDText(
-                                        '✦ ${article.readTimeMinutes}m read',
+                                        '${article.readTimeMinutes} min read',
                                         style: TextStyle(
                                           fontSize: 11,
                                           fontFamily: 'Space Grotesk',
-                                          color: vm.isDarkMode ? const FlartColor('#A2A096') : const FlartColor('#666666'),
+                                          color: AppPalette.of(vm.isDarkMode).textMuted,
                                         ),
                                       ),
                                     ],
@@ -306,10 +307,10 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                         child: FDContainer(
                                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                           decoration: BoxDecoration(
-                                            color: vm.isDarkMode ? const FlartColor('#1A1B22') : const FlartColor('#E8E4D8'),
-                                            borderRadius: BorderRadius.circular(2),
+                                            color: AppPalette.of(vm.isDarkMode).surfaceAlt,
+                                            borderRadius: BorderRadius.circular(AppRadius.sm),
                                             border: Border.all(
-                                              color: vm.isDarkMode ? const FlartColor('#33353F') : const FlartColor('#C8C4B7'),
+                                              color: AppPalette.of(vm.isDarkMode).borderStrong,
                                               width: 1,
                                             ),
                                           ),
@@ -325,10 +326,10 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                         child: FDContainer(
                                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                           decoration: BoxDecoration(
-                                            color: vm.isDarkMode ? const FlartColor('#1A1B22') : const FlartColor('#E8E4D8'),
-                                            borderRadius: BorderRadius.circular(2),
+                                            color: AppPalette.of(vm.isDarkMode).surfaceAlt,
+                                            borderRadius: BorderRadius.circular(AppRadius.sm),
                                             border: Border.all(
-                                              color: vm.isDarkMode ? const FlartColor('#33353F') : const FlartColor('#C8C4B7'),
+                                              color: AppPalette.of(vm.isDarkMode).borderStrong,
                                               width: 1,
                                             ),
                                           ),
@@ -361,10 +362,10 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                 style: TextStyle(
                                   fontSize: isMobile ? 22 : 30,
                                   fontWeight: FontWeight.w900,
-                                  fontFamily: 'Playfair Display',
+                                  fontFamily: 'Space Grotesk',
                                   letterSpacing: -0.02,
                                   height: 1.25,
-                                  color: vm.isDarkMode ? const FlartColor('#F4F3EE') : const FlartColor('#111111'),
+                                  color: AppPalette.of(vm.isDarkMode).text,
                                 ),
                               ),
                               const FDSizedBox(height: 14),
@@ -380,7 +381,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                     article.source.iconUrl,
                                     width: 18,
                                     height: 18,
-                                    borderRadius: BorderRadius.circular(2),
+                                    borderRadius: BorderRadius.circular(AppRadius.sm),
                                     fit: BoxFit.cover,
                                   ),
                                   FDText(
@@ -389,15 +390,15 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                       fontSize: 12,
                                       fontWeight: FontWeight.w800,
                                       fontFamily: 'Space Grotesk',
-                                      color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                                      color: AppPalette.of(vm.isDarkMode).inverse,
                                     ),
                                   ),
                                   FDText(
                                     '• ${formatRelativeTime(article.publishedAt)} • Syndicated Press Desk',
                                     style: TextStyle(
                                       fontSize: 11,
-                                      fontFamily: 'Newsreader',
-                                      color: vm.isDarkMode ? const FlartColor('#8E8C85') : const FlartColor('#666666'),
+                                      fontFamily: 'Inter',
+                                      color: AppPalette.of(vm.isDarkMode).textMuted,
                                     ),
                                   ),
                                 ],
@@ -410,9 +411,9 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                   margin: const EdgeInsets.only(bottom: 20),
                                   clipBehavior: Clip.antiAlias,
                                   decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(3),
+                                    borderRadius: BorderRadius.circular(AppRadius.sm),
                                     border: Border.all(
-                                      color: vm.isDarkMode ? const FlartColor('#33353F') : const FlartColor('#D4CFBE'),
+                                      color: AppPalette.of(vm.isDarkMode).border,
                                       width: 1,
                                     ),
                                   ),
@@ -433,10 +434,10 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                               FDContainer(
                                 padding: EdgeInsets.all(isMobile ? 12 : 14),
                                 decoration: BoxDecoration(
-                                  color: vm.isDarkMode ? const FlartColor('#191A22') : const FlartColor('#EFECE4'),
-                                  borderRadius: BorderRadius.circular(3),
+                                  color: AppPalette.of(vm.isDarkMode).surfaceAlt,
+                                  borderRadius: BorderRadius.circular(AppRadius.sm),
                                   border: Border.all(
-                                    color: vm.isDarkMode ? const FlartColor('#33353F') : const FlartColor('#C8C4B7'),
+                                    color: AppPalette.of(vm.isDarkMode).borderStrong,
                                     width: 1,
                                   ),
                                 ),
@@ -455,14 +456,14 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                               height: 32,
                                               cssStyle: const {'flex-shrink': '0'},
                                               decoration: BoxDecoration(
-                                                color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
-                                                borderRadius: BorderRadius.circular(2),
+                                                color: AppPalette.of(vm.isDarkMode).inverse,
+                                                borderRadius: BorderRadius.circular(AppRadius.sm),
                                               ),
                                               child: FDCenter(
                                                 child: FDIcon(
                                                   icon: vm.isAudioPlaying ? FDIcons.pause : FDIcons.play_arrow,
                                                   size: 16,
-                                                  color: vm.isDarkMode ? FlartColors.black : FlartColors.white,
+                                                  color: AppPalette.of(vm.isDarkMode).onInverse,
                                                   semanticLabel: vm.isAudioPlaying ? 'Pause narration' : 'Play narration',
                                                 ),
                                               ),
@@ -475,23 +476,23 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                               children: [
                                                 FDText(
                                                   vm.isAudioPlaying
-                                                      ? 'PLAYING SPOKEN DISPATCH...'
-                                                      : 'LISTEN TO SPOKEN DISPATCH (${article.readTimeMinutes}M)',
+                                                      ? 'Playing audio…'
+                                                      : 'Listen · ${article.readTimeMinutes} min',
                                                   style: TextStyle(
                                                     fontSize: isMobile ? 10 : 11,
                                                     fontWeight: FontWeight.w900,
                                                     fontFamily: 'Space Grotesk',
                                                     letterSpacing: 0.06,
-                                                    color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                                                    color: AppPalette.of(vm.isDarkMode).inverse,
                                                   ),
                                                 ),
                                                 FDText(
-                                                  'Synthesized Press Narration • ${(vm.audioProgress * 100).toInt()}% Read',
+                                                  'Audio narration · ${(vm.audioProgress * 100).toInt()}%',
                                                   style: TextStyle(
                                                     fontSize: 10,
-                                                    fontFamily: 'Newsreader',
+                                                    fontFamily: 'Inter',
                                                     fontStyle: FontStyle.italic,
-                                                    color: vm.isDarkMode ? const FlartColor('#A2A096') : const FlartColor('#555555'),
+                                                    color: AppPalette.of(vm.isDarkMode).textMuted,
                                                   ),
                                                 ),
                                               ],
@@ -501,7 +502,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                             const FDSizedBox(width: 14),
                                             AudioWaveformVisualizer(
                                               isPlaying: vm.isAudioPlaying,
-                                              color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                                              color: AppPalette.of(vm.isDarkMode).inverse,
                                             ),
                                           ],
                                         ],
@@ -513,8 +514,8 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                       child: FDContainer(
                                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                         decoration: BoxDecoration(
-                                          color: vm.isDarkMode ? const FlartColor('#262833') : const FlartColor('#DCD8CA'),
-                                          borderRadius: BorderRadius.circular(2),
+                                          color: AppPalette.of(vm.isDarkMode).border,
+                                          borderRadius: BorderRadius.circular(AppRadius.sm),
                                         ),
                                         child: FDText(
                                           '${vm.audioSpeed}x',
@@ -522,7 +523,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                             fontSize: 11,
                                             fontWeight: FontWeight.w900,
                                             fontFamily: 'Space Grotesk',
-                                            color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                                            color: AppPalette.of(vm.isDarkMode).inverse,
                                           ),
                                         ),
                                       ),
@@ -536,10 +537,10 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                               FDContainer(
                                 padding: const EdgeInsets.all(18),
                                 decoration: BoxDecoration(
-                                  color: vm.isDarkMode ? const FlartColor('#15161C') : const FlartColor('#EAE6DA'),
-                                  borderRadius: BorderRadius.circular(2),
+                                  color: AppPalette.of(vm.isDarkMode).surfaceAlt,
+                                  borderRadius: BorderRadius.circular(AppRadius.sm),
                                   border: Border.all(
-                                    color: vm.isDarkMode ? const FlartColor('#33353F') : const FlartColor('#C8C4B7'),
+                                    color: AppPalette.of(vm.isDarkMode).borderStrong,
                                     width: 1,
                                   ),
                                 ),
@@ -547,13 +548,13 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     FDText(
-                                      '✦ EDITORIAL MEMORANDUM & TAKEAWAYS',
+                                      'Key takeaways',
                                       style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w900,
                                         fontFamily: 'Space Grotesk',
                                         letterSpacing: 0.1,
-                                        color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                                        color: AppPalette.of(vm.isDarkMode).inverse,
                                       ),
                                     ),
                                     const FDSizedBox(height: 10),
@@ -564,9 +565,9 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                           '• $bullet',
                                           style: TextStyle(
                                             fontSize: 13,
-                                            fontFamily: 'Newsreader',
+                                            fontFamily: 'Inter',
                                             height: 1.5,
-                                            color: vm.isDarkMode ? const FlartColor('#D4CFBE') : const FlartColor('#2E2D2A'),
+                                            color: AppPalette.of(vm.isDarkMode).textSecondary,
                                           ),
                                         ),
                                       ),
@@ -586,9 +587,9 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                       p,
                                       style: TextStyle(
                                         fontSize: vm.readerFontSize,
-                                        fontFamily: 'Newsreader',
+                                        fontFamily: 'Inter',
                                         height: 1.75,
-                                        color: vm.isDarkMode ? const FlartColor('#D4CFBE') : const FlartColor('#222222'),
+                                        color: AppPalette.of(vm.isDarkMode).textSecondary,
                                       ),
                                     ),
                                   );
@@ -601,10 +602,10 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                 FDContainer(
                                   padding: const EdgeInsets.all(18),
                                   decoration: BoxDecoration(
-                                    color: vm.isDarkMode ? const FlartColor('#171923') : const FlartColor('#EFECE4'),
-                                    borderRadius: BorderRadius.circular(4),
+                                    color: AppPalette.of(vm.isDarkMode).surfaceAlt,
+                                    borderRadius: BorderRadius.circular(AppRadius.sm),
                                     border: Border.all(
-                                      color: vm.isDarkMode ? const FlartColor('#3B4256') : const FlartColor('#B5B1A2'),
+                                      color: AppPalette.of(vm.isDarkMode).borderStrong,
                                       width: 1,
                                     ),
                                   ),
@@ -621,22 +622,22 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
                                             FDText(
-                                              'WANT TO READ THE FULL REPORT?',
+                                              'Want the full story?',
                                               style: TextStyle(
                                                 fontSize: 11,
                                                 fontWeight: FontWeight.w900,
                                                 fontFamily: 'Space Grotesk',
                                                 letterSpacing: 0.08,
-                                                color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                                                color: AppPalette.of(vm.isDarkMode).inverse,
                                               ),
                                             ),
                                             const FDSizedBox(height: 4),
                                             FDText(
-                                              'This syndication preview was filed by ${article.source.name}. Continue directly on the publisher’s desk for the complete article.',
+                                              'This is a preview from ${article.source.name}. Read the complete article on their site.',
                                               style: TextStyle(
                                                 fontSize: 12,
-                                                fontFamily: 'Newsreader',
-                                                color: vm.isDarkMode ? const FlartColor('#A2A096') : const FlartColor('#4A4842'),
+                                                fontFamily: 'Inter',
+                                                color: AppPalette.of(vm.isDarkMode).textMuted,
                                               ),
                                             ),
                                           ],
@@ -646,10 +647,10 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                                         decoration: BoxDecoration(
                                           color: AppColors.primaryBlue,
-                                          borderRadius: BorderRadius.circular(3),
+                                          borderRadius: BorderRadius.circular(AppRadius.sm),
                                         ),
                                         child: FDLinkText(
-                                          text: 'READ FULL STORY ↗',
+                                          text: 'Read full story ↗',
                                           url: article.originalUrl,
                                           style: const TextStyle(
                                             fontSize: 11,
@@ -704,18 +705,18 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                   FDContainer(
                                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                                     decoration: BoxDecoration(
-                                      color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
-                                      borderRadius: BorderRadius.circular(2),
+                                      color: AppPalette.of(vm.isDarkMode).accent,
+                                      borderRadius: BorderRadius.circular(AppRadius.sm),
                                     ),
                                     child: FDLinkText(
-                                      text: 'ORIGINAL SOURCE ↗',
+                                      text: 'Original source ↗',
                                       url: article.originalUrl,
                                       style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w900,
                                         fontFamily: 'Space Grotesk',
                                         letterSpacing: 0.08,
-                                        color: vm.isDarkMode ? FlartColors.black : FlartColors.white,
+                                        color: AppPalette.of(vm.isDarkMode).onAccent,
                                       ),
                                     ),
                                   ),
@@ -725,16 +726,16 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
 
                               // Related / Read More Dispatches Section
                               if (relatedArticles.isNotEmpty) ...[
-                                FDDivider(color: vm.isDarkMode ? const FlartColor('#2A2B35') : const FlartColor('#D4CFBE')),
+                                FDDivider(color: AppPalette.of(vm.isDarkMode).border),
                                 const FDSizedBox(height: 22),
                                 FDText(
-                                  'CONTINUE READING — RELATED DISPATCHES',
+                                  'Related stories',
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w900,
                                     fontFamily: 'Space Grotesk',
                                     letterSpacing: 0.08,
-                                    color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                                    color: AppPalette.of(vm.isDarkMode).inverse,
                                   ),
                                 ),
                                 const FDSizedBox(height: 12),
@@ -751,7 +752,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                 const FDSizedBox(height: 16),
                               ],
 
-                              FDDivider(color: vm.isDarkMode ? const FlartColor('#2A2B35') : const FlartColor('#D4CFBE')),
+                              FDDivider(color: AppPalette.of(vm.isDarkMode).border),
                               const FDSizedBox(height: 24),
 
                               // Comments Section
@@ -787,10 +788,10 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                       child: FDContainer(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                         decoration: BoxDecoration(
-                          color: vm.isDarkMode ? const FlartColor('#15161C') : const FlartColor('#FFFFFF'),
-                          borderRadius: BorderRadius.circular(3),
+                          color: AppPalette.of(vm.isDarkMode).surface,
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
                           border: Border.all(
-                            color: vm.isDarkMode ? const FlartColor('#33353F') : const FlartColor('#C8C4B7'),
+                            color: AppPalette.of(vm.isDarkMode).borderStrong,
                             width: 1,
                           ),
                           boxShadow: const [
@@ -803,7 +804,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                             FDIcon(
                               icon: FDIcons.arrow_back,
                               size: 14,
-                              color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                              color: AppPalette.of(vm.isDarkMode).inverse,
                             ),
                             const FDSizedBox(width: 6),
                             FDText(
@@ -813,7 +814,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                 fontWeight: FontWeight.w900,
                                 fontFamily: 'Space Grotesk',
                                 letterSpacing: 0.08,
-                                color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                                color: AppPalette.of(vm.isDarkMode).inverse,
                               ),
                             ),
                           ],
@@ -845,10 +846,10 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                       child: FDContainer(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                         decoration: BoxDecoration(
-                          color: vm.isDarkMode ? const FlartColor('#15161C') : const FlartColor('#FFFFFF'),
-                          borderRadius: BorderRadius.circular(3),
+                          color: AppPalette.of(vm.isDarkMode).surface,
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
                           border: Border.all(
-                            color: vm.isDarkMode ? const FlartColor('#33353F') : const FlartColor('#C8C4B7'),
+                            color: AppPalette.of(vm.isDarkMode).borderStrong,
                             width: 1,
                           ),
                           boxShadow: const [
@@ -865,14 +866,14 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                 fontWeight: FontWeight.w900,
                                 fontFamily: 'Space Grotesk',
                                 letterSpacing: 0.08,
-                                color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                                color: AppPalette.of(vm.isDarkMode).inverse,
                               ),
                             ),
                             const FDSizedBox(width: 6),
                             FDIcon(
                               icon: FDIcons.arrow_forward,
                               size: 14,
-                              color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                              color: AppPalette.of(vm.isDarkMode).inverse,
                             ),
                           ],
                         ),
@@ -894,13 +895,13 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         FDText(
-          'READER DISPATCHES & REMARKS (${vm.comments.length})',
+          'Comments (${vm.comments.length})',
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w900,
             fontFamily: 'Space Grotesk',
             letterSpacing: 0.08,
-            color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+            color: AppPalette.of(vm.isDarkMode).inverse,
           ),
         ),
         if (!vm.isAuthenticated) ...[
@@ -921,7 +922,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
         ] else ...[
           const FDSizedBox(height: 6),
           FDText(
-            'Posting as ${vm.currentUser.displayName} • Subscriber Desk',
+            'Posting as ${vm.currentUser.displayName}',
             style: const TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
@@ -940,11 +941,11 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                 key: ValueKey('reader-comment-input-${article.id}'),
                 value: vm.newCommentDraft,
                 placeholder: vm.isAuthenticated
-                    ? 'Record your dispatch remark or commentary...'
+                    ? 'Add a comment…'
                     : 'Sign in to join the discussion',
                 ariaLabel: 'Add comment',
-                backgroundColor: vm.isDarkMode ? const FlartColor('#181920') : const FlartColor('#FFFFFF'),
-                borderColor: vm.isDarkMode ? const FlartColor('#33353F') : const FlartColor('#C8C4B7'),
+                backgroundColor: AppPalette.of(vm.isDarkMode).surface,
+                borderColor: AppPalette.of(vm.isDarkMode).borderStrong,
                 borderRadius: 2,
                 onChanged: (val) => vm.setNewCommentDraft(val),
                 onSubmitted: (_) => vm.postComment(),
@@ -956,17 +957,17 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
               child: FDContainer(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 decoration: BoxDecoration(
-                  color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
-                  borderRadius: BorderRadius.circular(2),
+                  color: AppPalette.of(vm.isDarkMode).accent,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
                 child: FDText(
-                  vm.isAuthenticated ? (vm.isPostingComment ? 'POSTING…' : 'SUBMIT') : 'SIGN IN',
+                  vm.isAuthenticated ? (vm.isPostingComment ? 'Posting…' : 'Submit') : 'Sign in',
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w900,
                     fontFamily: 'Space Grotesk',
                     letterSpacing: 0.08,
-                    color: vm.isDarkMode ? FlartColors.black : FlartColors.white,
+                    color: AppPalette.of(vm.isDarkMode).onAccent,
                   ),
                 ),
               ),
@@ -990,7 +991,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
         // Existing Comments List
         if (vm.comments.isEmpty)
           const FDText(
-            'No reader remarks on this dispatch yet. Share the first perspective above.',
+            'No comments yet. Start the conversation above.',
             style: TextStyle(fontSize: 12, color: AppColors.textMuted, fontStyle: FontStyle.italic),
           )
         else
@@ -1001,10 +1002,10 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                 margin: const EdgeInsets.only(bottom: 12),
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: vm.isDarkMode ? const FlartColor('#17181F') : const FlartColor('#F2EFE9'),
-                  borderRadius: BorderRadius.circular(2),
+                  color: AppPalette.of(vm.isDarkMode).surfaceAlt,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                   border: Border.all(
-                    color: vm.isDarkMode ? const FlartColor('#262832') : const FlartColor('#E0DCD0'),
+                    color: AppPalette.of(vm.isDarkMode).border,
                     width: 1,
                   ),
                 ),
@@ -1028,14 +1029,14 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                 c.avatarUrl,
                                 width: 20,
                                 height: 20,
-                                borderRadius: BorderRadius.circular(2),
+                                borderRadius: BorderRadius.circular(AppRadius.sm),
                                 fit: BoxFit.cover,
                               )
                             else
                               FDContainer(
                                 decoration: BoxDecoration(
-                                  color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
-                                  borderRadius: BorderRadius.circular(2),
+                                  color: AppPalette.of(vm.isDarkMode).inverse,
+                                  borderRadius: BorderRadius.circular(AppRadius.sm),
                                 ),
                                 cssStyle: const {
                                   'width': '20px',
@@ -1049,7 +1050,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w800,
-                                    color: vm.isDarkMode ? FlartColors.black : FlartColors.white,
+                                    color: AppPalette.of(vm.isDarkMode).onInverse,
                                   ),
                                 ),
                               ),
@@ -1059,15 +1060,15 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                 fontSize: 12,
                                 fontWeight: FontWeight.w800,
                                 fontFamily: 'Space Grotesk',
-                                color: vm.isDarkMode ? FlartColors.white : FlartColors.black,
+                                color: AppPalette.of(vm.isDarkMode).inverse,
                               ),
                             ),
                             FDText(
                               c.timeAgo,
                               style: TextStyle(
                                 fontSize: 11,
-                                fontFamily: 'Newsreader',
-                                color: vm.isDarkMode ? const FlartColor('#8E8C85') : const FlartColor('#666666'),
+                                fontFamily: 'Inter',
+                                color: AppPalette.of(vm.isDarkMode).textMuted,
                               ),
                             ),
                           ],
@@ -1081,7 +1082,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontFamily: 'Space Grotesk',
-                                  color: vm.isDarkMode ? const FlartColor('#8E8C85') : const FlartColor('#666666'),
+                                  color: AppPalette.of(vm.isDarkMode).textMuted,
                                 ),
                               ),
                               const FDSizedBox(width: 4),
@@ -1089,7 +1090,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                 icon: FDIcons.favorite,
                                 size: 13,
                                 color: c.isLiked
-                                    ? (vm.isDarkMode ? FlartColors.white : FlartColors.black)
+                                    ? (AppPalette.of(vm.isDarkMode).inverse)
                                     : FlartColors.grey,
                               ),
                             ],
@@ -1102,9 +1103,9 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                       c.text,
                       style: TextStyle(
                         fontSize: 13,
-                        fontFamily: 'Newsreader',
+                        fontFamily: 'Inter',
                         height: 1.5,
-                        color: vm.isDarkMode ? const FlartColor('#D4CFBE') : const FlartColor('#2E2D2A'),
+                        color: AppPalette.of(vm.isDarkMode).textSecondary,
                       ),
                     ),
                     ..._buildCommentActions(c),
@@ -1126,7 +1127,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
     final canReport = !c.canDelete && vm.isAuthenticated;
     if (!c.canDelete && !canReport) return const [];
 
-    final mutedColor = vm.isDarkMode ? const FlartColor('#8E8C85') : const FlartColor('#666666');
+    final mutedColor = AppPalette.of(vm.isDarkMode).textMuted;
     Widget action(String label, String key, VoidCallback onTap, {FlartColor? color}) {
       return FDGestureDetector(
         key: ValueKey(key),
@@ -1149,14 +1150,14 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
       if (_confirmDeleteCommentId == c.id) {
         children.addAll([
           FDText('Delete this comment?', style: TextStyle(fontSize: 10, color: mutedColor)),
-          action('YES, DELETE', 'comment-delete-confirm-${c.id}', () {
+          action('Yes, delete', 'comment-delete-confirm-${c.id}', () {
             setState(() => _confirmDeleteCommentId = null);
             vm.deleteComment(c.id);
           }, color: const FlartColor('#EF4444')),
-          action('CANCEL', 'comment-delete-cancel-${c.id}', () => setState(() => _confirmDeleteCommentId = null)),
+          action('Cancel', 'comment-delete-cancel-${c.id}', () => setState(() => _confirmDeleteCommentId = null)),
         ]);
       } else {
-        children.add(action('DELETE', 'comment-delete-${c.id}', () => setState(() => _confirmDeleteCommentId = c.id)));
+        children.add(action('Delete', 'comment-delete-${c.id}', () => setState(() => _confirmDeleteCommentId = c.id)));
       }
     } else if (canReport) {
       if (_reportingCommentId == c.id) {
@@ -1167,9 +1168,9 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
             vm.reportComment(c.id, reason: reason);
           }));
         }
-        children.add(action('CANCEL', 'comment-report-cancel-${c.id}', () => setState(() => _reportingCommentId = null)));
+        children.add(action('Cancel', 'comment-report-cancel-${c.id}', () => setState(() => _reportingCommentId = null)));
       } else {
-        children.add(action('REPORT', 'comment-report-${c.id}', () => setState(() => _reportingCommentId = c.id)));
+        children.add(action('Report', 'comment-report-${c.id}', () => setState(() => _reportingCommentId = c.id)));
       }
     }
 

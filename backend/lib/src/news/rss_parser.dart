@@ -82,7 +82,7 @@ class RssParser {
         ? _cleanHtml(contentEncoded, preserveParagraphs: true)
         : _cleanHtml(rawDesc, preserveParagraphs: true);
     if (summaryText.isEmpty) {
-      summaryText = '$title — Syndicated dispatch from ${feed.name}.';
+      summaryText = '$title. Read the full story at ${feed.name}.';
     }
     if (contentText.isEmpty) {
       contentText = summaryText;
@@ -142,7 +142,7 @@ class RssParser {
         ? _cleanHtml(contentRaw, preserveParagraphs: true)
         : _cleanHtml(summaryRaw, preserveParagraphs: true);
     if (summaryText.isEmpty) {
-      summaryText = '$title — Syndicated dispatch from ${feed.name}.';
+      summaryText = '$title. Read the full story at ${feed.name}.';
     }
     if (contentText.isEmpty) {
       contentText = summaryText;
@@ -254,7 +254,9 @@ class RssParser {
   }
 
   static String _cleanHtmlStatic(String html, {bool preserveParagraphs = false}) {
-    if (html.isEmpty) return '';
+    // Some feeds (e.g. ESPN) put the literal text "null" in empty fields.
+    final trimmed = html.trim().toLowerCase();
+    if (trimmed.isEmpty || trimmed == 'null' || trimmed == 'undefined') return '';
 
     var text = html;
 
