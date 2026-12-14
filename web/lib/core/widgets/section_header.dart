@@ -3,7 +3,7 @@ import '../constants/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../theme/motion_widgets.dart';
 
-/// Section title: a short fire-red bar, a Space Grotesk heading, an optional
+/// Newspaper section head: ink rule, red square, upper-case serif title, an optional
 /// subtitle and an optional trailing widget (action, live status).
 /// Slides in from the left on first paint.
 class SectionHeader extends StatelessWidget {
@@ -28,10 +28,14 @@ class SectionHeader extends StatelessWidget {
     // The legacy default maps to fire red; use the mode-tuned accent for it.
     final accent = accentColor.toString() == AppColors.primaryBlue.toString() ? p.accent : accentColor;
 
+    // Newspaper section head: heavy ink rule on top, hairline underneath.
     return FDContainer(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(top: 10, bottom: 10),
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: p.border, width: 1)),
+        border: Border(
+          top: BorderSide(color: p.rule, width: 3),
+          bottom: BorderSide(color: p.border, width: 1),
+        ),
       ),
       child: FDWrap(
         alignment: MainAxisAlignment.spaceBetween,
@@ -49,27 +53,24 @@ class SectionHeader extends StatelessWidget {
               cssStyle: const {'max-width': '100%', 'min-width': '0'},
               children: [
                 FDContainer(
-                  width: 4,
-                  height: subtitle != null ? 38 : 24,
-                  decoration: BoxDecoration(
-                    color: accent,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                  ),
+                  width: 10,
+                  height: 10,
+                  margin: const EdgeInsets.only(right: 10),
+                  decoration: BoxDecoration(color: accent),
                 ),
-                const FDSizedBox(width: 12),
                 FDColumn(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   cssStyle: const {'max-width': '100%', 'min-width': '0'},
                   children: [
                     FDText(
-                      title,
+                      title.toUpperCase(),
                       style: TextStyle(
-                        fontSize: 22,
+                        fontSize: 20,
                         fontWeight: FontWeight.w700,
                         fontFamily: AppFonts.display,
                         height: 1.2,
-                        letterSpacing: -0.5,
+                        letterSpacing: 0.06,
                         color: p.text,
                       ),
                     ),
@@ -78,7 +79,8 @@ class SectionHeader extends StatelessWidget {
                       FDText(
                         subtitle!,
                         style: TextStyle(
-                          fontSize: 13,
+                          fontSize: 14,
+                          fontStyle: FontStyle.italic,
                           fontFamily: AppFonts.body,
                           color: p.textMuted,
                         ),

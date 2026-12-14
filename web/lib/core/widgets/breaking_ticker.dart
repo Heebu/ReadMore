@@ -65,7 +65,7 @@ class BreakingTicker extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
                 decoration: BoxDecoration(
                   color: p.accent,
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
                 child: FDRow(
                   mainAxisSize: MainAxisSize.min,

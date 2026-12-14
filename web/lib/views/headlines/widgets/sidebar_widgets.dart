@@ -44,7 +44,7 @@ class WeatherSidebarWidget extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w900,
-                  fontFamily: 'Space Grotesk',
+                  fontFamily: AppFonts.display,
                   letterSpacing: 0.08,
                   color: AppPalette.of(vm.isDarkMode).textSecondary,
                 ),
@@ -55,7 +55,7 @@ class WeatherSidebarWidget extends StatelessWidget {
                   '📍 ${vm.selectedCity.toUpperCase()}',
                   style: TextStyle(
                     fontSize: 10,
-                    fontFamily: 'Space Grotesk',
+                    fontFamily: AppFonts.display,
                     color: AppPalette.of(vm.isDarkMode).inverse,
                     fontWeight: FontWeight.w800,
                   ),
@@ -85,7 +85,7 @@ class WeatherSidebarWidget extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.w900,
-                      fontFamily: 'Space Grotesk',
+                      fontFamily: AppFonts.display,
                       color: AppPalette.of(vm.isDarkMode).text,
                     ),
                   ),
@@ -93,7 +93,7 @@ class WeatherSidebarWidget extends StatelessWidget {
                     weather.condition,
                     style: TextStyle(
                       fontSize: 12,
-                      fontFamily: 'Inter',
+                      fontFamily: AppFonts.body,
                       fontStyle: FontStyle.italic,
                       color: AppPalette.of(vm.isDarkMode).textMuted,
                     ),
@@ -146,7 +146,7 @@ class WeatherSidebarWidget extends StatelessWidget {
           style: TextStyle(
             fontSize: 9,
             fontWeight: FontWeight.w700,
-            fontFamily: 'Space Grotesk',
+            fontFamily: AppFonts.display,
             color: isDark ? const FlartColor('#8E8C85') : const FlartColor('#666666'),
           ),
         ),
@@ -158,7 +158,7 @@ class WeatherSidebarWidget extends StatelessWidget {
           style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w800,
-            fontFamily: 'Space Grotesk',
+            fontFamily: AppFonts.display,
             color: isDark ? FlartColors.white : FlartColors.black,
           ),
         ),
@@ -203,7 +203,7 @@ class MarketWatchSidebarWidget extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w900,
-                  fontFamily: 'Space Grotesk',
+                  fontFamily: AppFonts.display,
                   letterSpacing: 0.08,
                   color: AppPalette.of(vm.isDarkMode).textSecondary,
                 ),
@@ -218,7 +218,7 @@ class MarketWatchSidebarWidget extends StatelessWidget {
                   vm.isShowingSampleData ? 'SAMPLE' : 'Delayed quotes',
                   style: TextStyle(
                     fontSize: 9,
-                    fontFamily: 'Space Grotesk',
+                    fontFamily: AppFonts.display,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.06,
                     color: AppPalette.of(vm.isDarkMode).inverse,
@@ -261,7 +261,7 @@ class MarketWatchSidebarWidget extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w900,
-                            fontFamily: 'Space Grotesk',
+                            fontFamily: AppFonts.display,
                             color: AppPalette.of(vm.isDarkMode).inverse,
                           ),
                         ),
@@ -269,7 +269,7 @@ class MarketWatchSidebarWidget extends StatelessWidget {
                           m.name,
                           style: TextStyle(
                             fontSize: 10,
-                            fontFamily: 'Inter',
+                            fontFamily: AppFonts.body,
                             color: AppPalette.of(vm.isDarkMode).textMuted,
                           ),
                         ),
@@ -282,7 +282,7 @@ class MarketWatchSidebarWidget extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
-                            fontFamily: 'Space Grotesk',
+                            fontFamily: AppFonts.display,
                             color: AppPalette.of(vm.isDarkMode).text,
                           ),
                         ),
@@ -298,7 +298,7 @@ class MarketWatchSidebarWidget extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w900,
-                              fontFamily: 'Space Grotesk',
+                              fontFamily: AppFonts.display,
                               color: AppPalette.of(vm.isDarkMode).inverse,
                             ),
                           ),
@@ -348,7 +348,7 @@ class TrendingTopicsSidebarWidget extends StatelessWidget {
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w900,
-              fontFamily: 'Space Grotesk',
+              fontFamily: AppFonts.display,
               letterSpacing: 0.08,
               color: AppPalette.of(vm.isDarkMode).textSecondary,
             ),
@@ -406,7 +406,7 @@ class TopReadLeaderboardWidget extends StatelessWidget {
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w900,
-              fontFamily: 'Space Grotesk',
+              fontFamily: AppFonts.display,
               letterSpacing: 0.08,
               color: AppPalette.of(vm.isDarkMode).textSecondary,
             ),
@@ -460,7 +460,7 @@ class MorningBriefingPromoWidget extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w900,
-                  fontFamily: 'Space Grotesk',
+                  fontFamily: AppFonts.display,
                   letterSpacing: 0.1,
                   color: FlartColors.white,
                 ),
@@ -472,7 +472,7 @@ class MorningBriefingPromoWidget extends StatelessWidget {
             'Five-minute spoken intelligence digest of today’s principal geopolitical and economic developments.',
             style: TextStyle(
               fontSize: 12,
-              fontFamily: 'Inter',
+              fontFamily: AppFonts.body,
               height: 1.45,
               color: FlartColor('#D4CFBE'),
             ),
@@ -500,7 +500,7 @@ class MorningBriefingPromoWidget extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w900,
-                      fontFamily: 'Space Grotesk',
+                      fontFamily: AppFonts.display,
                       letterSpacing: 0.08,
                       color: FlartColors.black,
                     ),
@@ -561,7 +561,7 @@ class _NewsletterWidgetState extends State<NewsletterWidget> {
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w900,
-              fontFamily: 'Space Grotesk',
+              fontFamily: AppFonts.display,
               letterSpacing: 0.1,
               color: FlartColors.white,
             ),
@@ -571,7 +571,7 @@ class _NewsletterWidgetState extends State<NewsletterWidget> {
             'A morning email with the stories that matter.',
             style: TextStyle(
               fontSize: 12,
-              fontFamily: 'Inter',
+              fontFamily: AppFonts.body,
               height: 1.45,
               color: FlartColor('#C8C6BD'),
             ),
@@ -606,7 +606,7 @@ class _NewsletterWidgetState extends State<NewsletterWidget> {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w900,
-                    fontFamily: 'Space Grotesk',
+                    fontFamily: AppFonts.display,
                     letterSpacing: 0.08,
                     color: FlartColors.black,
                   ),

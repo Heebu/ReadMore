@@ -4,6 +4,7 @@ import 'package:read_more_web/core/theme/motion_widgets.dart';
 import 'package:read_more_web/core/utils/web_dom_helper.dart';
 import 'package:read_more_web/core/widgets/app_footer.dart';
 import 'package:read_more_web/core/widgets/app_header.dart';
+import 'package:read_more_web/core/widgets/assistant/assistant_buddy.dart';
 import 'package:read_more_web/core/widgets/breaking_ticker.dart';
 import 'package:read_more_web/core/widgets/centered_shell.dart';
 import 'package:read_more_web/core/widgets/live_data_status.dart';
@@ -82,13 +83,13 @@ class _ReadMoreAppState extends State<ReadMoreApp> {
         return FDMaterialApp(
           title: 'ReadMore — News, Fast',
           favicon:
-              'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="%23E8231A"/><text x="16" y="22.5" text-anchor="middle" fill="%23FFFFFF" font-size="19" font-family="Arial,sans-serif" font-weight="800">R</text></svg>',
+              'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="%23E8231A"/><text x="16" y="22.5" text-anchor="middle" fill="%23FFFFFF" font-size="19" font-family="Times New Roman,Times,serif" font-weight="700">R</text></svg>',
           debugShowCheckedModeBanner: false,
           home: FDScaffold(
             cssStyle: {
               'background': vm.isDarkMode ? '#080808' : '#F6F6F6',
               'color': vm.isDarkMode ? '#F5F5F5' : '#0B0B0B',
-              'font-family': "'Inter', system-ui, sans-serif",
+              'font-family': "AppFonts.body, system-ui, sans-serif",
               'width': '100%',
               'max-width': '100%',
             },
@@ -201,6 +202,12 @@ class _ReadMoreAppState extends State<ReadMoreApp> {
                     vm: vm,
                     isMobile: isMobile,
                   ),
+                // Floating, draggable assistant (sits under the modals).
+                AssistantBuddy(
+                  key: const ValueKey('assistant-buddy'),
+                  vm: vm,
+                  isMobile: isMobile,
+                ),
               ],
             ),
           ),

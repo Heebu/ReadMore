@@ -163,7 +163,7 @@ class _FireButtonState extends State<FireButton> {
         foregroundColor: fg,
         elevation: 0,
         side: side,
-        shape: BorderRadius.circular(AppRadius.pill),
+        shape: BorderRadius.circular(AppRadius.sm),
         padding: widget.dense
             ? const EdgeInsets.symmetric(horizontal: 14, vertical: 7)
             : const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
@@ -269,7 +269,7 @@ class TagPill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: solid ? palette.accent : palette.accentSoft,
-        borderRadius: BorderRadius.circular(AppRadius.pill),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
       child: FDText(
         text.toUpperCase(),

@@ -5,8 +5,7 @@ import '../theme/motion_widgets.dart';
 import 'app_text_field.dart';
 import 'centered_shell.dart';
 
-/// Sticky, frosted header: logo, search, notifications, topics, theme switch,
-/// Pro and account controls.
+/// Newspaper masthead with search and account controls above it.
 class AppHeader extends StatelessWidget {
   final NewsAppViewModel vm;
   final bool isMobile;
@@ -26,41 +25,32 @@ class AppHeader extends StatelessWidget {
     return FDContainer(
       id: 'rm-header',
       width: double.infinity,
-      decoration: BoxDecoration(
-        color: vm.isDarkMode ? const FlartColor('rgba(8, 8, 8, 0.82)') : const FlartColor('rgba(255, 255, 255, 0.85)'),
-        border: Border(bottom: BorderSide(color: p.border, width: 1)),
-      ),
+      decoration: BoxDecoration(color: p.bg),
       child: CenteredShell(
-        padding: EdgeInsets.symmetric(horizontal: isMobile ? 14 : 28, vertical: isMobile ? 10 : 14),
-        child: isMobile
-            ? FDColumn(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 10,
-                cssStyle: const {'width': '100%', 'min-width': '0', 'max-width': '100%'},
-                children: [
-                  FDRow(
+        padding: EdgeInsets.fromLTRB(isMobile ? 14 : 28, isMobile ? 10 : 14, isMobile ? 14 : 28, 0),
+        child: FDColumn(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          cssStyle: const {'width': '100%', 'min-width': '0'},
+          children: [
+            // Utility row: search on the left, controls on the right.
+            isMobile
+                ? FDRow(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [_controls()],
+                  )
+                : FDRow(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [_brand(), _controls()],
+                    children: [
+                      FDContainer(width: isTablet ? 260 : 340, child: _search()),
+                      _controls(),
+                    ],
                   ),
-                  _search(),
-                ],
-              )
-            : FDRow(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  _brand(),
-                  Expanded(
-                    child: FDContainer(
-                      margin: EdgeInsets.symmetric(horizontal: isTablet ? 16 : 40),
-                      cssStyle: const {'max-width': '560px', 'margin-left': 'auto', 'margin-right': 'auto'},
-                      child: _search(),
-                    ),
-                  ),
-                  _controls(),
-                ],
-              ),
+            _masthead(),
+            if (isMobile) ...[_search(), const FDSizedBox(height: 10)],
+          ],
+        ),
       ),
     );
   }
@@ -77,8 +67,8 @@ class AppHeader extends StatelessWidget {
         ariaLabel: 'Search stories, topics and sources',
         backgroundColor: p.surfaceAlt,
         borderColor: p.surfaceAlt,
-        borderRadius: AppRadius.pill,
-        style: TextStyle(fontSize: 14, fontFamily: AppFonts.body, color: p.text),
+        borderRadius: AppRadius.sm,
+        style: TextStyle(fontSize: 15, fontFamily: AppFonts.body, color: p.text),
         prefixIcon: FDIcon(icon: FDIcons.search, size: 18, color: p.textMuted),
         onChanged: (val) => vm.setSearchQuery(val),
         onSubmitted: (val) => vm.setSearchQuery(val),
@@ -86,78 +76,91 @@ class AppHeader extends StatelessWidget {
     );
   }
 
-  Widget _brand() {
-    return FDGestureDetector(
+  /// Newspaper masthead: centred serif title between two "ears", over a
+  /// thick-and-thin double rule.
+  Widget _masthead() {
+    final now = DateTime.now();
+    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    final ear = TextStyle(fontSize: 12, fontStyle: FontStyle.italic, fontFamily: AppFonts.body, color: p.textMuted, height: 1.4);
+    final earBold = TextStyle(fontSize: 11, fontWeight: FontWeight.w700, fontFamily: AppFonts.display, letterSpacing: 0.12, color: p.text);
+
+    Widget earBox(List<Widget> lines, CrossAxisAlignment align) => FDContainer(
+          width: 170,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(border: Border.all(color: p.border, width: 1)),
+          child: FDColumn(crossAxisAlignment: align, spacing: 2, children: lines),
+        );
+
+    final title = FDGestureDetector(
       onTap: () => vm.setActiveScreen('headlines'),
-      child: FDContainer(
-        cssStyle: const {'flex-shrink': '0', 'cursor': 'pointer'},
+      child: Reveal(
+        offsetY: -10,
         child: FDRow(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          cssStyle: const {'cursor': 'pointer', 'white-space': 'nowrap'},
           children: [
-            Reveal(
-              scale: 0.6,
-              offsetY: 0,
-              child: FDContainer(
-                width: isMobile ? 34 : 40,
-                height: isMobile ? 34 : 40,
-                decoration: BoxDecoration(
-                  gradient: p.fireGradient,
-                  borderRadius: BorderRadius.circular(11),
-                  boxShadow: p.accentGlow,
-                ),
-                child: FDCenter(
-                  child: FDText(
-                    'R',
-                    style: TextStyle(
-                      fontSize: isMobile ? 18 : 21,
-                      fontWeight: FontWeight.w800,
-                      fontFamily: AppFonts.display,
-                      color: FlartColors.white,
-                    ),
-                  ),
-                ),
+            FDText(
+              'ReadMore',
+              style: TextStyle(
+                fontSize: isMobile ? 42 : (isTablet ? 60 : 76),
+                fontWeight: FontWeight.w700,
+                fontFamily: AppFonts.display,
+                letterSpacing: -0.02,
+                height: 1.0,
+                color: p.text,
               ),
             ),
-            FDSizedBox(width: isMobile ? 9 : 11),
-            FDColumn(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                FDRow(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    FDText(
-                      'ReadMore',
-                      style: TextStyle(
-                        fontSize: isMobile ? 19 : 23,
-                        fontWeight: FontWeight.w700,
-                        fontFamily: AppFonts.display,
-                        letterSpacing: -0.03,
-                        color: p.text,
-                      ),
-                    ),
-                    FDText(
-                      '.',
-                      style: TextStyle(
-                        fontSize: isMobile ? 22 : 26,
-                        fontWeight: FontWeight.w800,
-                        fontFamily: AppFonts.display,
-                        color: p.accent,
-                      ),
-                    ),
-                  ],
-                ),
-                if (!isMobile)
-                  FDText(
-                    'News that keeps up',
-                    style: TextStyle(fontSize: 11, fontFamily: AppFonts.body, color: p.textMuted),
-                  ),
-              ],
+            FDText(
+              '.',
+              style: TextStyle(fontSize: isMobile ? 46 : (isTablet ? 64 : 82), fontWeight: FontWeight.w700, fontFamily: AppFonts.display, height: 1.0, color: p.accent),
             ),
           ],
         ),
       ),
+    );
+
+    return FDColumn(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FDContainer(
+          padding: EdgeInsets.symmetric(vertical: isMobile ? 6 : 12),
+          child: isMobile
+              ? FDColumn(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    title,
+                    FDText('News that keeps up', style: ear),
+                  ],
+                )
+              : FDRow(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    if (!isTablet)
+                      earBox([
+                        FDText('INDEPENDENT', style: earBold),
+                        FDText('News that keeps up, from trusted publishers.', style: ear),
+                      ], CrossAxisAlignment.start)
+                    else
+                      const FDSizedBox(width: 1),
+                    title,
+                    if (!isTablet)
+                      earBox([
+                        FDText('${vm.selectedEdition.toUpperCase()} EDITION', style: earBold),
+                        FDText('${days[now.weekday - 1]}, ${now.day} ${months[now.month - 1]} ${now.year}', style: ear),
+                      ], CrossAxisAlignment.end)
+                    else
+                      const FDSizedBox(width: 1),
+                  ],
+                ),
+        ),
+        // Double rule under the masthead.
+        FDContainer(height: 3, color: p.rule),
+        const FDSizedBox(height: 2),
+        FDContainer(height: 1, color: p.rule),
+      ],
     );
   }
 
@@ -284,7 +287,9 @@ class _IconCircle extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadius.pill),
             border: Border.all(color: palette.border, width: 1),
           ),
+          // expand: the stack fills the 38px circle so the icon centres.
           child: FDStack(
+            fit: StackFit.expand,
             children: [
               FDCenter(child: FDIcon(icon: icon, size: 19, color: palette.text)),
               if (badge)
@@ -338,7 +343,12 @@ class ThemeSwitch extends StatelessWidget {
               shape: BoxShape.circle,
               boxShadow: const [BoxShadow(color: FlartColor('rgba(0,0,0,0.3)'), blurRadius: 6, offset: Offset(0, 2))],
             ),
-            child: FDCenter(
+            // line-height 0 stops the rotation wrapper adding a text line
+            // box under the icon, which pushed it off-centre.
+            child: FDContainer(
+              width: 24,
+              height: 24,
+              cssStyle: const {'display': 'flex', 'align-items': 'center', 'justify-content': 'center', 'line-height': '0'},
               child: AnimatedRotation(
                 turns: isDark ? 0.5 : 0,
                 duration: AppMotion.slow,

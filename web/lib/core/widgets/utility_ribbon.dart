@@ -2,6 +2,7 @@ import 'package:flartdart/flartdart.dart';
 import '../../viewmodels/news_app_viewmodel.dart';
 import '../theme/app_theme.dart';
 import '../utils/time_formatter.dart';
+import '../utils/web_dom_helper.dart';
 import 'centered_shell.dart';
 
 /// Top MSN-style utility ribbon for live weather, market quotes, and edition.
@@ -21,7 +22,8 @@ class UtilityRibbon extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = AppPalette.of(vm.isDarkMode);
     final weather = vm.currentWeather;
-    final ribbonTickers = vm.allMarketTickers.take(4).toList();
+    // Fewer quotes on narrower desktops so the strip never overlaps the date.
+    final ribbonTickers = vm.allMarketTickers.take(viewportSize().$1 < 1280 ? 2 : 4).toList();
     final small = TextStyle(fontSize: 12, fontFamily: AppFonts.body, color: p.textMuted);
 
     return FDContainer(
@@ -75,6 +77,7 @@ class UtilityRibbon extends StatelessWidget {
                           FDRow(
                             mainAxisSize: MainAxisSize.min,
                             spacing: 5,
+                            cssStyle: const {'white-space': 'nowrap'},
                             children: [
                               FDText(m.symbol, style: small.copyWith(fontWeight: FontWeight.w600, color: p.textSecondary)),
                               FDText(_formatPrice(m.price), style: small.copyWith(fontFamily: AppFonts.display)),

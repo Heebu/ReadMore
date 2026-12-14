@@ -144,7 +144,7 @@ class _SubscriptionModalState extends State<SubscriptionModal> {
                                       style: TextStyle(
                                         fontSize: 10,
                                         fontWeight: FontWeight.w900,
-                                        fontFamily: 'Space Grotesk',
+                                        fontFamily: AppFonts.display,
                                         color: AppPalette.of(vm.isDarkMode).onAccent,
                                         letterSpacing: 0.1,
                                       ),
@@ -262,7 +262,7 @@ class _SubscriptionModalState extends State<SubscriptionModal> {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w900,
-                            fontFamily: 'Space Grotesk',
+                            fontFamily: AppFonts.display,
                             letterSpacing: 0.08,
                             color: AppPalette.of(vm.isDarkMode).onAccent,
                           ),

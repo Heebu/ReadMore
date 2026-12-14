@@ -7,7 +7,7 @@ import '../../core/theme/motion_widgets.dart';
 /// Account pages: page intro, animated chips, toggles, section cards and stat
 /// tiles. Everything reads its colours from [AppPalette].
 
-/// Large page header: eyebrow, Space Grotesk title with a fire-red full stop,
+/// Large page header: eyebrow, Times New Roman title with a fire-red full stop,
 /// subtitle and optional trailing actions. Slides and fades in on mount.
 class PageIntro extends StatelessWidget {
   const PageIntro({
@@ -157,7 +157,7 @@ class _SelectChipState extends State<SelectChip> {
       },
       hoverColor: FlartColors.transparent,
       splashColor: FlartColors.transparent,
-      borderRadius: BorderRadius.circular(AppRadius.pill),
+      borderRadius: BorderRadius.circular(AppRadius.sm),
       child: FDAnimatedContainer(
         duration: AppMotion.medium,
         curve: Curves.fastOutSlowIn,
@@ -167,7 +167,7 @@ class _SelectChipState extends State<SelectChip> {
         ),
         decoration: BoxDecoration(
           color: selected ? p.accent : (_hover ? p.surfaceAlt : p.surface),
-          borderRadius: BorderRadius.circular(AppRadius.pill),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
           border: Border.all(
             color: selected ? p.accent : (_hover ? p.borderStrong : p.border),
             width: 1,
@@ -194,7 +194,7 @@ class _SelectChipState extends State<SelectChip> {
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
                 decoration: BoxDecoration(
                   color: selected ? const FlartColor('rgba(255,255,255,0.22)') : p.surfaceAlt,
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
                 child: FDText(
                   widget.badge!,
@@ -286,7 +286,7 @@ class FireToggle extends StatelessWidget {
           padding: EdgeInsets.only(left: value ? 23 : 3, top: 3),
           decoration: BoxDecoration(
             color: value ? p.accent : p.borderStrong,
-            borderRadius: BorderRadius.circular(AppRadius.pill),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
             boxShadow: value ? p.accentGlow : const [],
           ),
           child: FDContainer(
@@ -439,7 +439,7 @@ class CardTitle extends StatelessWidget {
   }
 }
 
-/// Metric tile: label, big Space Grotesk number, optional icon.
+/// Metric tile: label, big serif number, optional icon.
 class StatTile extends StatelessWidget {
   const StatTile({
     required this.palette,
@@ -629,7 +629,7 @@ class SoftPill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: background ?? p.surfaceAlt,
-        borderRadius: BorderRadius.circular(AppRadius.pill),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
       child: FDRow(
         mainAxisSize: MainAxisSize.min,

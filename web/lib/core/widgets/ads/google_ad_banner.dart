@@ -76,7 +76,7 @@ class GoogleAdBanner extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 9,
                         fontWeight: FontWeight.w900,
-                        fontFamily: 'Space Grotesk',
+                        fontFamily: AppFonts.display,
                         color: AppPalette.of(vm.isDarkMode).inverse,
                         letterSpacing: 0.08,
                       ),
@@ -87,7 +87,7 @@ class GoogleAdBanner extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
-                      fontFamily: 'Space Grotesk',
+                      fontFamily: AppFonts.display,
                       color: AppColors.textMuted,
                     ),
                   ),
@@ -108,7 +108,7 @@ class GoogleAdBanner extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 9,
                           fontWeight: FontWeight.w800,
-                          fontFamily: 'Space Grotesk',
+                          fontFamily: AppFonts.display,
                           letterSpacing: 0.06,
                           color: AppPalette.of(vm.isDarkMode).textMuted,
                         ),
@@ -203,7 +203,7 @@ class GoogleAdBanner extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w800,
-                          fontFamily: 'Space Grotesk',
+                          fontFamily: AppFonts.display,
                           letterSpacing: 0.06,
                           color: AppPalette.of(vm.isDarkMode).onInverse,
                         ),

@@ -583,7 +583,7 @@ class _AdPublisherModalState extends State<AdPublisherModal> {
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w900,
-                              fontFamily: 'Space Grotesk',
+                              fontFamily: AppFonts.display,
                               letterSpacing: 0.08,
                               color: AppPalette.of(vm.isDarkMode).onAccent,
                             ),

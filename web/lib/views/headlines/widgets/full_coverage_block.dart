@@ -75,7 +75,7 @@ class FullCoverageBlock extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w900,
-                      fontFamily: 'Space Grotesk',
+                      fontFamily: AppFonts.display,
                       letterSpacing: 0.1,
                       color: AppPalette.of(vm.isDarkMode).text,
                     ),
@@ -91,7 +91,7 @@ class FullCoverageBlock extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w900,
-                    fontFamily: 'Space Grotesk',
+                    fontFamily: AppFonts.display,
                     letterSpacing: 0.08,
                     color: AppPalette.of(vm.isDarkMode).textSecondary,
                   ),
@@ -105,7 +105,7 @@ class FullCoverageBlock extends StatelessWidget {
             style: TextStyle(
               fontSize: 19,
               fontWeight: FontWeight.w900,
-              fontFamily: 'Space Grotesk',
+              fontFamily: AppFonts.display,
               letterSpacing: -0.01,
               color: AppPalette.of(vm.isDarkMode).text,
             ),

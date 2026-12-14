@@ -73,7 +73,7 @@ class _FullCoverageModalState extends State<FullCoverageModal> {
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
-                    fontFamily: 'Space Grotesk',
+                    fontFamily: AppFonts.display,
                     color: AppPalette.of(vm.isDarkMode).inverse,
                   ),
                 ),

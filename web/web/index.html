@@ -10,13 +10,14 @@
   <!-- Optional: populate content with your OAuth 2.0 Web Client ID for live Google Sign-In verification -->
   <meta name="google-signin-client_id" content="">
   <title>ReadMore — News, Fast</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%23E8231A'/><text x='16' y='22.5' text-anchor='middle' fill='%23FFFFFF' font-size='19' font-family='Arial,sans-serif' font-weight='800'>R</text></svg>">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%23E8231A'/><text x='16' y='22.5' text-anchor='middle' fill='%23FFFFFF' font-size='19' font-family='Times New Roman,Times,serif' font-weight='700'>R</text></svg>">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
-  <!-- Inter (body) and Space Grotesk (display) -->
+  <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <!-- Times New Roman is a system font; Tinos is its metric-compatible stand-in for Android/Linux. -->
+  <link href="https://fonts.googleapis.com/css2?family=Tinos:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
 
   <!-- Material Icons -->
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Round|Material+Icons+Outlined" rel="stylesheet">
@@ -51,7 +52,7 @@
     }
 
     body {
-      font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      font-family: 'Times New Roman', Tinos, Times, serif;
       line-height: 1.55;
       text-rendering: optimizeLegibility;
       transition: background-color 0.35s ease, color 0.35s ease;
@@ -181,11 +182,42 @@
     #header-search-container input { width: 100% !important; }
 
     /* Glassy sticky header */
-    #rm-header {
+    /* The section bar sticks to the top; the tall masthead scrolls away. */
+    #rm-nav {
       position: sticky; top: 0; z-index: 50;
-      backdrop-filter: saturate(160%) blur(14px);
-      -webkit-backdrop-filter: saturate(160%) blur(14px);
     }
+
+
+    /* ---- Scoop, the assistant (lib/core/widgets/assistant) ----
+       Looping/one-shot character animations FlartDart has no widget for. */
+    #rm-buddy { touch-action: none; user-select: none; -webkit-user-select: none; }
+    #rm-buddy-body { cursor: grab; }
+    #rm-buddy.is-dragging #rm-buddy-body { cursor: grabbing; }
+    .rm-pupil { transform: translate(var(--px, 0px), var(--py, 0px)); transition: transform 90ms linear; }
+    @keyframes rm-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+    .rm-bob { animation: rm-bob 3.2s ease-in-out infinite; }
+    @keyframes rm-shadow { 0%, 100% { transform: scaleX(1); opacity: .22; } 50% { transform: scaleX(.78); opacity: .12; } }
+    .rm-bob-shadow { animation: rm-shadow 3.2s ease-in-out infinite; }
+    @keyframes rm-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.08); } }
+    .rm-blink { animation: rm-blink 4.6s infinite; transform-origin: center; }
+    @keyframes rm-wobble { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-12deg); } 40% { transform: rotate(10deg); } 60% { transform: rotate(-7deg); } 80% { transform: rotate(4deg); } }
+    .rm-wobble { animation: rm-wobble .6s ease-in-out 2; }
+    @keyframes rm-squash { 0% { transform: scale(1.18, .78); } 40% { transform: scale(.9, 1.12); } 70% { transform: scale(1.05, .96); } 100% { transform: scale(1); } }
+    .rm-squash { animation: rm-squash .45s ease-out; }
+    @keyframes rm-jump { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-28px) rotate(-10deg); } 75% { transform: translateY(0) scale(1.1, .9); } }
+    .rm-jump { animation: rm-jump .6s cubic-bezier(.2, .8, .3, 1); }
+    @keyframes rm-giggle { 0%, 100% { transform: translateX(0) rotate(0); } 25% { transform: translateX(-3px) rotate(-5deg); } 75% { transform: translateX(3px) rotate(5deg); } }
+    .rm-giggle { animation: rm-giggle .16s linear 6; }
+    @keyframes rm-stars { to { transform: rotate(360deg); } }
+    .rm-stars { animation: rm-stars 1.4s linear infinite; }
+    @keyframes rm-zzz { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(16px, -28px) scale(1.15); } }
+    .rm-zzz > span { display: inline-block; animation: rm-zzz 2.4s ease-in infinite; }
+    .rm-zzz > span:nth-child(2) { animation-delay: .8s; }
+    .rm-zzz > span:nth-child(3) { animation-delay: 1.6s; }
+    @keyframes rm-typing { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+    .rm-typing > span { display: inline-block; animation: rm-typing 1s infinite; }
+    .rm-typing > span:nth-child(2) { animation-delay: .15s; }
+    .rm-typing > span:nth-child(3) { animation-delay: .3s; }
 
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {

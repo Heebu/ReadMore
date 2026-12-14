@@ -62,7 +62,7 @@ class SidebarAdRectangle extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 9,
                         fontWeight: FontWeight.w900,
-                        fontFamily: 'Space Grotesk',
+                        fontFamily: AppFonts.display,
                         letterSpacing: 0.08,
                         color: AppPalette.of(vm.isDarkMode).inverse,
                       ),
@@ -144,7 +144,7 @@ class SidebarAdRectangle extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w800,
-                              fontFamily: 'Space Grotesk',
+                              fontFamily: AppFonts.display,
                               letterSpacing: 0.06,
                               color: AppPalette.of(vm.isDarkMode).onAccent,
                             ),

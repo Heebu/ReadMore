@@ -23,7 +23,7 @@ class LiveDataNote extends StatelessWidget {
       text,
       style: TextStyle(
         fontSize: 10,
-        fontFamily: 'Space Grotesk',
+        fontFamily: AppFonts.display,
         fontStyle: italic ? FontStyle.italic : FontStyle.normal,
         letterSpacing: 0.02,
         color: AppPalette.of(isDarkMode).textMuted,
@@ -83,7 +83,7 @@ class FeedStatusBanner extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  fontFamily: 'Space Grotesk',
+                  fontFamily: AppFonts.display,
                   color: showSample ? const FlartColor('#111111') : FlartColors.white,
                 ),
               ),
@@ -104,7 +104,7 @@ class FeedStatusBanner extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w900,
-                    fontFamily: 'Space Grotesk',
+                    fontFamily: AppFonts.display,
                     letterSpacing: 0.08,
                     color: showSample ? FlartColors.white : const FlartColor('#7F1D1D'),
                   ),

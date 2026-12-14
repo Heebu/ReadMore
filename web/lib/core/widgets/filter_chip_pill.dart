@@ -46,7 +46,7 @@ class FilterChipPill extends StatelessWidget {
           padding: padding,
           decoration: BoxDecoration(
             color: isSelected ? active : p.surface,
-            borderRadius: BorderRadius.circular(AppRadius.pill),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
             border: Border.all(color: isSelected ? active : p.border, width: 1),
             boxShadow: isSelected ? p.accentGlow : const [],
           ),
@@ -78,7 +78,7 @@ class FilterChipPill extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
                   decoration: BoxDecoration(
                     color: isSelected ? const FlartColor('rgba(255, 255, 255, 0.22)') : p.surfaceAlt,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
                   ),
                   child: FDText(
                     badge!,

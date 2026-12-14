@@ -43,7 +43,7 @@ class InteractionPill extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
           color: active ? p.accentSoft : p.surfaceAlt,
-          borderRadius: BorderRadius.circular(AppRadius.pill),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
           border: Border.all(color: active ? p.accentBorder : FlartColors.transparent, width: 1),
         ),
         child: FDRow(

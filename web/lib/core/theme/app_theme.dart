@@ -74,11 +74,11 @@ class AppPalette {
 
   static const light = AppPalette._(
     isDark: false,
-    bg: FlartColor('#F6F6F6'),
+    bg: FlartColor('#FFFFFF'),
     surface: FlartColor('#FFFFFF'),
-    surfaceAlt: FlartColor('#EFEFEF'),
+    surfaceAlt: FlartColor('#F3F3F1'),
     elevated: FlartColor('#FFFFFF'),
-    border: FlartColor('#E4E4E4'),
+    border: FlartColor('#DCDCDC'),
     borderStrong: FlartColor('#CACACA'),
     text: FlartColor('#0B0B0B'),
     textSecondary: FlartColor('#2E2E2E'),
@@ -100,11 +100,11 @@ class AppPalette {
 
   static const dark = AppPalette._(
     isDark: true,
-    bg: FlartColor('#080808'),
-    surface: FlartColor('#121212'),
+    bg: FlartColor('#0A0A0A'),
+    surface: FlartColor('#0F0F0F'),
     surfaceAlt: FlartColor('#1B1B1B'),
     elevated: FlartColor('#181818'),
-    border: FlartColor('#252525'),
+    border: FlartColor('#2A2A2A'),
     borderStrong: FlartColor('#3A3A3A'),
     text: FlartColor('#F5F5F5'),
     textSecondary: FlartColor('#D2D2D2'),
@@ -132,15 +132,17 @@ class AppPalette {
         direction: '135deg',
       );
 
-  List<BoxShadow> get cardShadow => [
-        BoxShadow(color: shadow, blurRadius: 18, offset: const Offset(0, 6)),
-      ];
+  /// Newspaper pages are flat: cards are separated by rules, not shadows.
+  List<BoxShadow> get cardShadow => const [];
+
+  /// Column and section rules (ink colour).
+  FlartColor get rule => text;
 
   List<BoxShadow> get liftShadow => [
         BoxShadow(
           color: isDark ? const FlartColor('rgba(0,0,0,0.65)') : const FlartColor('rgba(0,0,0,0.14)'),
-          blurRadius: 32,
-          offset: const Offset(0, 14),
+          blurRadius: 22,
+          offset: const Offset(0, 10),
         ),
       ];
 
@@ -149,13 +151,17 @@ class AppPalette {
       ];
 }
 
-/// Typefaces (loaded in web/index.html).
+/// Typefaces: Times New Roman throughout, like a printed newspaper.
+/// Tinos (metric-compatible, loaded in web/index.html) covers Android and
+/// Linux, which don't ship Times New Roman.
 class AppFonts {
-  /// Headlines, labels, numbers.
-  static const display = 'Space Grotesk';
+  static const _times = "'Times New Roman', Tinos, Times, serif";
+
+  /// Masthead, headlines, labels, numbers.
+  static const display = _times;
 
   /// Body copy and UI text.
-  static const body = 'Inter';
+  static const body = _times;
 }
 
 /// Motion tokens. Respect for `prefers-reduced-motion` lives in index.html.
@@ -177,8 +183,9 @@ class AppMotion {
 }
 
 class AppRadius {
-  static const sm = 8.0;
-  static const md = 14.0;
-  static const lg = 20.0;
+  // Near-square corners for a printed look.
+  static const sm = 2.0;
+  static const md = 3.0;
+  static const lg = 4.0;
   static const pill = 999.0;
 }

@@ -231,7 +231,7 @@ class _RoundIconButtonState extends State<RoundIconButton> {
   }
 }
 
-/// Dialog title row: optional eyebrow, Space Grotesk title, optional
+/// Dialog title row: optional eyebrow, Times New Roman title, optional
 /// subtitle, and the round close button.
 class DialogHeader extends StatelessWidget {
   const DialogHeader({

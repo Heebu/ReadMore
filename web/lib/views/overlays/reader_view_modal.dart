@@ -232,7 +232,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                           style: TextStyle(
                                             fontSize: 10,
                                             fontWeight: FontWeight.w900,
-                                            fontFamily: 'Space Grotesk',
+                                            fontFamily: AppFonts.display,
                                             letterSpacing: 0.08,
                                             color: AppPalette.of(vm.isDarkMode).inverse,
                                           ),
@@ -268,7 +268,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                                 style: TextStyle(
                                                   fontSize: 10,
                                                   fontWeight: FontWeight.w800,
-                                                  fontFamily: 'Space Grotesk',
+                                                  fontFamily: AppFonts.display,
                                                   color: AppPalette.of(vm.isDarkMode).inverse,
                                                 ),
                                               ),
@@ -288,7 +288,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                         '${article.readTimeMinutes} min read',
                                         style: TextStyle(
                                           fontSize: 11,
-                                          fontFamily: 'Space Grotesk',
+                                          fontFamily: AppFonts.display,
                                           color: AppPalette.of(vm.isDarkMode).textMuted,
                                         ),
                                       ),
@@ -316,7 +316,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                           ),
                                           child: const FDText(
                                             'A-',
-                                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, fontFamily: 'Space Grotesk'),
+                                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, fontFamily: AppFonts.display),
                                           ),
                                         ),
                                       ),
@@ -335,7 +335,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                           ),
                                           child: const FDText(
                                             'A+',
-                                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, fontFamily: 'Space Grotesk'),
+                                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, fontFamily: AppFonts.display),
                                           ),
                                         ),
                                       ),
@@ -362,7 +362,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                 style: TextStyle(
                                   fontSize: isMobile ? 22 : 30,
                                   fontWeight: FontWeight.w900,
-                                  fontFamily: 'Space Grotesk',
+                                  fontFamily: AppFonts.display,
                                   letterSpacing: -0.02,
                                   height: 1.25,
                                   color: AppPalette.of(vm.isDarkMode).text,
@@ -389,7 +389,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w800,
-                                      fontFamily: 'Space Grotesk',
+                                      fontFamily: AppFonts.display,
                                       color: AppPalette.of(vm.isDarkMode).inverse,
                                     ),
                                   ),
@@ -397,7 +397,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                     '• ${formatRelativeTime(article.publishedAt)} • Syndicated Press Desk',
                                     style: TextStyle(
                                       fontSize: 11,
-                                      fontFamily: 'Inter',
+                                      fontFamily: AppFonts.body,
                                       color: AppPalette.of(vm.isDarkMode).textMuted,
                                     ),
                                   ),
@@ -481,7 +481,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                                   style: TextStyle(
                                                     fontSize: isMobile ? 10 : 11,
                                                     fontWeight: FontWeight.w900,
-                                                    fontFamily: 'Space Grotesk',
+                                                    fontFamily: AppFonts.display,
                                                     letterSpacing: 0.06,
                                                     color: AppPalette.of(vm.isDarkMode).inverse,
                                                   ),
@@ -490,7 +490,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                                   'Audio narration · ${(vm.audioProgress * 100).toInt()}%',
                                                   style: TextStyle(
                                                     fontSize: 10,
-                                                    fontFamily: 'Inter',
+                                                    fontFamily: AppFonts.body,
                                                     fontStyle: FontStyle.italic,
                                                     color: AppPalette.of(vm.isDarkMode).textMuted,
                                                   ),
@@ -522,7 +522,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                           style: TextStyle(
                                             fontSize: 11,
                                             fontWeight: FontWeight.w900,
-                                            fontFamily: 'Space Grotesk',
+                                            fontFamily: AppFonts.display,
                                             color: AppPalette.of(vm.isDarkMode).inverse,
                                           ),
                                         ),
@@ -552,7 +552,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                       style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w900,
-                                        fontFamily: 'Space Grotesk',
+                                        fontFamily: AppFonts.display,
                                         letterSpacing: 0.1,
                                         color: AppPalette.of(vm.isDarkMode).inverse,
                                       ),
@@ -565,7 +565,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                           '• $bullet',
                                           style: TextStyle(
                                             fontSize: 13,
-                                            fontFamily: 'Inter',
+                                            fontFamily: AppFonts.body,
                                             height: 1.5,
                                             color: AppPalette.of(vm.isDarkMode).textSecondary,
                                           ),
@@ -577,7 +577,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                               ),
                               const FDSizedBox(height: 24),
 
-                              // Multi-Paragraph Article Content in Stately Newsreader Typography
+                              // Multi-Paragraph Article Content in serif body type
                               FDColumn(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: paragraphs.map((p) {
@@ -587,7 +587,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                       p,
                                       style: TextStyle(
                                         fontSize: vm.readerFontSize,
-                                        fontFamily: 'Inter',
+                                        fontFamily: AppFonts.body,
                                         height: 1.75,
                                         color: AppPalette.of(vm.isDarkMode).textSecondary,
                                       ),
@@ -626,7 +626,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                               style: TextStyle(
                                                 fontSize: 11,
                                                 fontWeight: FontWeight.w900,
-                                                fontFamily: 'Space Grotesk',
+                                                fontFamily: AppFonts.display,
                                                 letterSpacing: 0.08,
                                                 color: AppPalette.of(vm.isDarkMode).inverse,
                                               ),
@@ -636,7 +636,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                               'This is a preview from ${article.source.name}. Read the complete article on their site.',
                                               style: TextStyle(
                                                 fontSize: 12,
-                                                fontFamily: 'Inter',
+                                                fontFamily: AppFonts.body,
                                                 color: AppPalette.of(vm.isDarkMode).textMuted,
                                               ),
                                             ),
@@ -655,7 +655,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                           style: const TextStyle(
                                             fontSize: 11,
                                             fontWeight: FontWeight.w900,
-                                            fontFamily: 'Space Grotesk',
+                                            fontFamily: AppFonts.display,
                                             letterSpacing: 0.08,
                                             color: FlartColors.white,
                                           ),
@@ -714,7 +714,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                       style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w900,
-                                        fontFamily: 'Space Grotesk',
+                                        fontFamily: AppFonts.display,
                                         letterSpacing: 0.08,
                                         color: AppPalette.of(vm.isDarkMode).onAccent,
                                       ),
@@ -733,7 +733,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w900,
-                                    fontFamily: 'Space Grotesk',
+                                    fontFamily: AppFonts.display,
                                     letterSpacing: 0.08,
                                     color: AppPalette.of(vm.isDarkMode).inverse,
                                   ),
@@ -812,7 +812,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w900,
-                                fontFamily: 'Space Grotesk',
+                                fontFamily: AppFonts.display,
                                 letterSpacing: 0.08,
                                 color: AppPalette.of(vm.isDarkMode).inverse,
                               ),
@@ -864,7 +864,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w900,
-                                fontFamily: 'Space Grotesk',
+                                fontFamily: AppFonts.display,
                                 letterSpacing: 0.08,
                                 color: AppPalette.of(vm.isDarkMode).inverse,
                               ),
@@ -899,7 +899,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w900,
-            fontFamily: 'Space Grotesk',
+            fontFamily: AppFonts.display,
             letterSpacing: 0.08,
             color: AppPalette.of(vm.isDarkMode).inverse,
           ),
@@ -965,7 +965,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w900,
-                    fontFamily: 'Space Grotesk',
+                    fontFamily: AppFonts.display,
                     letterSpacing: 0.08,
                     color: AppPalette.of(vm.isDarkMode).onAccent,
                   ),
@@ -1059,7 +1059,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w800,
-                                fontFamily: 'Space Grotesk',
+                                fontFamily: AppFonts.display,
                                 color: AppPalette.of(vm.isDarkMode).inverse,
                               ),
                             ),
@@ -1067,7 +1067,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                               c.timeAgo,
                               style: TextStyle(
                                 fontSize: 11,
-                                fontFamily: 'Inter',
+                                fontFamily: AppFonts.body,
                                 color: AppPalette.of(vm.isDarkMode).textMuted,
                               ),
                             ),
@@ -1081,7 +1081,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                                 '${c.likes}',
                                 style: TextStyle(
                                   fontSize: 11,
-                                  fontFamily: 'Space Grotesk',
+                                  fontFamily: AppFonts.display,
                                   color: AppPalette.of(vm.isDarkMode).textMuted,
                                 ),
                               ),
@@ -1103,7 +1103,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
                       c.text,
                       style: TextStyle(
                         fontSize: 13,
-                        fontFamily: 'Inter',
+                        fontFamily: AppFonts.body,
                         height: 1.5,
                         color: AppPalette.of(vm.isDarkMode).textSecondary,
                       ),
@@ -1137,7 +1137,7 @@ class _ReaderViewModalState extends State<ReaderViewModal> {
           style: TextStyle(
             fontSize: 10,
             fontWeight: FontWeight.w800,
-            fontFamily: 'Space Grotesk',
+            fontFamily: AppFonts.display,
             letterSpacing: 0.06,
             color: color ?? mutedColor,
           ),

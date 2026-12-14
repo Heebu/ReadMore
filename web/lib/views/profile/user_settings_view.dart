@@ -168,7 +168,7 @@ class _UserSettingsViewState extends State<UserSettingsView> {
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w900,
-                        fontFamily: 'Space Grotesk',
+                        fontFamily: AppFonts.display,
                         color: AppPalette.of(vm.isDarkMode).inverse,
                       ),
                     ),
@@ -303,7 +303,7 @@ class _UserSettingsViewState extends State<UserSettingsView> {
                         style: TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w900,
-                          fontFamily: 'Space Grotesk',
+                          fontFamily: AppFonts.display,
                           color: AppPalette.of(vm.isDarkMode).onInverse,
                         ),
                       ),
@@ -339,7 +339,7 @@ class _UserSettingsViewState extends State<UserSettingsView> {
                                   style: TextStyle(
                                     fontSize: 10,
                                     fontWeight: FontWeight.w900,
-                                    fontFamily: 'Space Grotesk',
+                                    fontFamily: AppFonts.display,
                                     color: AppPalette.of(vm.isDarkMode).onAccent,
                                   ),
                                 ),
@@ -511,7 +511,7 @@ class _UserSettingsViewState extends State<UserSettingsView> {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w900,
-                    fontFamily: 'Space Grotesk',
+                    fontFamily: AppFonts.display,
                     color: AppPalette.of(vm.isDarkMode).onAccent,
                   ),
                 ),
@@ -596,7 +596,7 @@ class _UserSettingsViewState extends State<UserSettingsView> {
                   child: const FDCenter(
                     child: FDText(
                       'Update password',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, fontFamily: 'Space Grotesk'),
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, fontFamily: AppFonts.display),
                     ),
                   ),
                 ),
@@ -645,7 +645,7 @@ class _UserSettingsViewState extends State<UserSettingsView> {
                   ),
                   child: const FDText(
                     'Update password',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, fontFamily: 'Space Grotesk'),
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, fontFamily: AppFonts.display),
                   ),
                 ),
               ),
@@ -772,7 +772,7 @@ class _UserSettingsViewState extends State<UserSettingsView> {
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w900,
-                            fontFamily: 'Space Grotesk',
+                            fontFamily: AppFonts.display,
                             letterSpacing: 0.08,
                             color: AppPalette.of(vm.isDarkMode).onAccent,
                           ),

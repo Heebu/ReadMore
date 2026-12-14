@@ -30,10 +30,11 @@ class PrimaryNavRibbon extends StatelessWidget {
     ];
 
     return FDContainer(
+      id: 'rm-nav',
       width: double.infinity,
       decoration: BoxDecoration(
-        color: p.surface,
-        border: Border(bottom: BorderSide(color: p.border, width: 1)),
+        color: p.bg,
+        border: Border(bottom: BorderSide(color: p.rule, width: 1)),
       ),
       child: CenteredShell(
         padding: EdgeInsets.symmetric(horizontal: isMobile ? 8 : 24),
@@ -41,8 +42,10 @@ class PrimaryNavRibbon extends StatelessWidget {
           scrollDirection: Axis.horizontal,
           child: FDRow(
             mainAxisSize: MainAxisSize.min,
+            cssStyle: const {'margin': '0 auto'},
             children: [
-              for (final (id, name, icon, badge) in navItems)
+              for (final (i, (id, name, icon, badge)) in navItems.indexed) ...[
+                if (i > 0) FDContainer(width: 1, height: 16, color: p.border),
                 _NavTab(
                   label: name,
                   icon: icon,
@@ -51,6 +54,7 @@ class PrimaryNavRibbon extends StatelessWidget {
                   palette: p,
                   onTap: () => vm.setActiveScreen(id),
                 ),
+              ],
             ],
           ),
         ),
@@ -88,21 +92,21 @@ class _NavTab extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           FDContainer(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 11),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 9),
             child: FDRow(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.center,
               spacing: 7,
               cssStyle: const {'white-space': 'nowrap'},
               children: [
-                FDIcon(icon: icon, size: 18, color: color),
                 FDText(
-                  label,
+                  label.toUpperCase(),
                   style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    fontFamily: AppFonts.body,
-                    color: selected ? p.text : p.textMuted,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    fontFamily: AppFonts.display,
+                    letterSpacing: 0.12,
+                    color: selected ? color : p.text,
                   ),
                 ),
                 if (badge > 0)
@@ -129,7 +133,7 @@ class _NavTab extends StatelessWidget {
             duration: AppMotion.medium,
             curve: Curves.fastOutSlowIn,
             height: 3,
-            width: selected ? 28 : 0,
+            width: selected ? 36 : 0,
             decoration: BoxDecoration(
               color: p.accent,
               borderRadius: BorderRadius.circular(AppRadius.pill),

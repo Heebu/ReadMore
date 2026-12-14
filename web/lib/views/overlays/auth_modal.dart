@@ -201,7 +201,7 @@ class _AuthModalState extends State<AuthModal> {
                                         style: TextStyle(
                                           fontSize: 16,
                                           fontWeight: FontWeight.w900,
-                                          fontFamily: 'Space Grotesk',
+                                          fontFamily: AppFonts.display,
                                           color: AppPalette.of(vm.isDarkMode).onAccent,
                                         ),
                                       ),
@@ -218,7 +218,7 @@ class _AuthModalState extends State<AuthModal> {
                                       style: TextStyle(
                                         fontSize: widget.isMobile ? 16 : 18,
                                         fontWeight: FontWeight.w900,
-                                        fontFamily: 'Space Grotesk',
+                                        fontFamily: AppFonts.display,
                                         color: AppPalette.of(vm.isDarkMode).inverse,
                                       ),
                                     ),
@@ -304,7 +304,7 @@ class _AuthModalState extends State<AuthModal> {
                                     style: const TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w900,
-                                      fontFamily: 'Space Grotesk',
+                                      fontFamily: AppFonts.display,
                                       color: FlartColor('#10B981'),
                                     ),
                                   ),
@@ -587,7 +587,7 @@ class _AuthModalState extends State<AuthModal> {
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w900,
-                                    fontFamily: 'Space Grotesk',
+                                    fontFamily: AppFonts.display,
                                     letterSpacing: 0.08,
                                     color: AppPalette.of(vm.isDarkMode).onAccent,
                                   ),
@@ -643,7 +643,7 @@ class _AuthModalState extends State<AuthModal> {
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w900,
-                                      fontFamily: 'Space Grotesk',
+                                      fontFamily: AppFonts.display,
                                       letterSpacing: 0.08,
                                       color: AppPalette.of(vm.isDarkMode).onAccent,
                                     ),
@@ -711,7 +711,7 @@ class _AuthModalState extends State<AuthModal> {
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w900,
-                                      fontFamily: 'Space Grotesk',
+                                      fontFamily: AppFonts.display,
                                       letterSpacing: 0.08,
                                       color: AppPalette.of(vm.isDarkMode).onAccent,
                                     ),
